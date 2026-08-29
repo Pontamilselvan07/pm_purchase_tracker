@@ -6,6 +6,8 @@ use App\Core\Auth;
 use App\Core\Database;
 use App\Core\Validator;
 use App\Core\View;
+use RuntimeException;
+use Throwable;
 
 class PurchaseController extends BaseController
 {
@@ -70,10 +72,10 @@ class PurchaseController extends BaseController
             ? $db->query("SELECT id, name FROM users WHERE role = 'customer' AND status = 'active' ORDER BY name")
             : [];
 
-        $products = $db->query("SELECT * FROM products WHERE status = 'active' ORDER BY name");
+        $products = $db->query("SELECT * FROM products WHERE status = 'active' ORDER BY created_at ASC, id ASC");
 
         $this->view('purchases/create', [
-            'title' => 'Log Purchase',
+            'title' => 'New Purchase',
             'customers' => $customers,
             'products' => $products,
             'isStaff' => $isStaff,
@@ -81,7 +83,7 @@ class PurchaseController extends BaseController
     }
 
     /**
-     * Store a new purchase. No price at entry — date + product + quantity only.
+     * Store cart purchase items. No price at entry: date + product + quantity only.
      */
     public function store(): void
     {
@@ -90,22 +92,24 @@ class PurchaseController extends BaseController
         $db = Database::getInstance();
         $isStaff = Auth::isStaff();
 
-        // Customer role can ONLY log purchases for themselves.
-        $customerId = $isStaff ? (int) $this->post('customer_id') : (int) Auth::id();
+        // Customer role can ONLY log purchases for themselves; Staff must select a customer.
+        if ($isStaff) {
+            $rawCustomerId = $this->post('customer_id');
+            if ($rawCustomerId === null || $rawCustomerId === '' || (int) $rawCustomerId <= 0) {
+                View::flash('error', 'Please select a customer.');
+                $this->redirect('/purchases/create');
+                return;
+            }
+            $customerId = (int) $rawCustomerId;
+        } else {
+            $customerId = (int) Auth::id();
+        }
 
-        $data = [
-            'customer_id' => $customerId,
-            'product_id' => $this->post('product_id'),
-            'quantity' => $this->post('quantity'),
-            'purchase_date' => $this->post('purchase_date'),
-            'purchase_time' => $this->post('purchase_time'),
-        ];
+        $data = $this->purchaseHeaderData($customerId);
 
         $validator = new Validator();
         $valid = $validator->validate($data, [
-            'customer_id' => 'required|numeric',
-            'product_id' => 'required|numeric',
-            'quantity' => 'required|numeric|min:0.01',
+            'customer_id' => 'required|numeric|min:1',
             'purchase_date' => 'required|date',
             'purchase_time' => 'required|time',
         ]);
@@ -116,18 +120,31 @@ class PurchaseController extends BaseController
             return;
         }
 
-        // Customer/product must exist and be active.
+        $items = $this->cartItemsFromRequest($this->post('items', []));
+
+        if ($items === []) {
+            View::flash('error', 'Add at least one product to the cart.');
+            $this->redirect('/purchases/create');
+            return;
+        }
+
+        $itemError = $this->validateCartItems($items);
+
+        if ($itemError !== null) {
+            View::flash('error', $itemError);
+            $this->redirect('/purchases/create');
+            return;
+        }
+
+        $items = $this->normalizeCartItems($items);
+
         $customer = $db->fetchOne(
             "SELECT id FROM users WHERE id = ? AND role = 'customer' AND status = 'active'",
             [$data['customer_id']]
         );
-        $product = $db->fetchOne(
-            "SELECT id FROM products WHERE id = ? AND status = 'active'",
-            [$data['product_id']]
-        );
 
-        if (!$customer || !$product) {
-            View::flash('error', 'Invalid customer or product.');
+        if (!$customer) {
+            View::flash('error', 'Invalid customer.');
             $this->redirect('/purchases/create');
             return;
         }
@@ -144,21 +161,123 @@ class PurchaseController extends BaseController
             $data['purchase_time'] .= ':00';
         }
 
-        $db->insert(
-            'INSERT INTO purchases (customer_id, product_id, quantity, purchase_date, purchase_time, created_by)
-             VALUES (?, ?, ?, ?, ?, ?)',
-            [
-                $data['customer_id'],
-                $data['product_id'],
-                $data['quantity'],
-                $data['purchase_date'],
-                $data['purchase_time'],
-                Auth::id(),
-            ]
-        );
+        try {
+            $db->beginTransaction();
 
-        View::flash('success', 'Purchase logged successfully.');
+            foreach ($items as $item) {
+                $product = $db->fetchOne(
+                    "SELECT id FROM products WHERE id = ? AND status = 'active'",
+                    [$item['product_id']]
+                );
+
+                if (!$product) {
+                    throw new RuntimeException('One or more selected products are no longer active.');
+                }
+
+                $db->insert(
+                    'INSERT INTO purchases (customer_id, product_id, quantity, purchase_date, purchase_time, created_by)
+                     VALUES (?, ?, ?, ?, ?, ?)',
+                    [
+                        $data['customer_id'],
+                        $item['product_id'],
+                        $item['quantity'],
+                        $data['purchase_date'],
+                        $data['purchase_time'],
+                        Auth::id(),
+                    ]
+                );
+            }
+
+            $db->commit();
+        } catch (Throwable $e) {
+            if ($db->getPdo()->inTransaction()) {
+                $db->rollBack();
+            }
+
+            View::flash('error', $e->getMessage() ?: 'Unable to save purchase cart.');
+            $this->redirect('/purchases/create');
+            return;
+        }
+
+        View::flash('success', count($items) . ' purchase item(s) logged successfully.');
         $this->redirect('/purchases');
+    }
+
+    private function purchaseHeaderData(int $customerId): array
+    {
+        return [
+            'customer_id' => $customerId,
+            'purchase_date' => $this->post('purchase_date'),
+            'purchase_time' => $this->post('purchase_time'),
+        ];
+    }
+
+    private function cartItemsFromRequest($items): array
+    {
+        if (!is_array($items)) {
+            return [];
+        }
+
+        $cartItems = [];
+
+        foreach ($items as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+
+            $productId = $item['product_id'] ?? null;
+            $quantity = $item['quantity'] ?? null;
+
+            if ($productId === null || $quantity === null) {
+                continue;
+            }
+
+            $cartItems[] = [
+                'product_id' => $productId,
+                'quantity' => $quantity,
+            ];
+        }
+
+        return $cartItems;
+    }
+
+    private function normalizeCartItems(array $items): array
+    {
+        $cartItems = [];
+
+        foreach ($items as $item) {
+            $key = (string) (int) $item['product_id'];
+
+            if (!isset($cartItems[$key])) {
+                $cartItems[$key] = [
+                    'product_id' => (int) $item['product_id'],
+                    'quantity' => 0.0,
+                ];
+            }
+
+            $cartItems[$key]['quantity'] += (float) $item['quantity'];
+        }
+
+        return array_values($cartItems);
+    }
+
+    private function validateCartItems(array $items): ?string
+    {
+        foreach ($items as $item) {
+            if (!isset($item['product_id'], $item['quantity'])) {
+                return 'Invalid cart item.';
+            }
+
+            if (filter_var($item['product_id'], FILTER_VALIDATE_INT) === false) {
+                return 'Invalid product selected.';
+            }
+
+            if (!is_numeric($item['quantity']) || (float) $item['quantity'] < 0.01) {
+                return 'Each cart item quantity must be at least 0.01.';
+            }
+        }
+
+        return null;
     }
 
     /**
