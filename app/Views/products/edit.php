@@ -1,0 +1,32 @@
+<div class="card">
+    <div class="card-header">
+        <h2>Edit Product</h2>
+        <a href="<?= base_path('/products') ?>" class="btn">Back to Products</a>
+    </div>
+    <form method="POST" action="<?= base_path('/products/' . $product['id'] . '/update') ?>">
+        <?= \App\Core\CSRF::field() ?>
+        <div class="form-group">
+            <label for="name">Product Name</label>
+            <input type="text" id="name" name="name" class="form-control" value="<?= \App\Core\View::e($product['name']) ?>" required>
+        </div>
+        <div class="form-group">
+            <label for="unit">Unit</label>
+            <select id="unit" name="unit" class="form-control" required>
+                <option value="kg" <?= $product['unit'] === 'kg' ? 'selected' : '' ?>>Kilogram (kg)</option>
+                <option value="piece" <?= $product['unit'] === 'piece' ? 'selected' : '' ?>>Piece</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="default_rate">Default Rate</label>
+            <input type="number" id="default_rate" name="default_rate" class="form-control" step="0.01" min="0" value="<?= $product['default_rate'] !== null ? $product['default_rate'] : '' ?>">
+        </div>
+        <div class="form-group">
+            <label for="status">Status</label>
+            <select id="status" name="status" class="form-control">
+                <option value="active" <?= $product['status'] === 'active' ? 'selected' : '' ?>>Active</option>
+                <option value="inactive" <?= $product['status'] === 'inactive' ? 'selected' : '' ?>>Inactive</option>
+            </select>
+        </div>
+        <button type="submit" class="btn btn-success">Update Product</button>
+    </form>
+</div>

@@ -1,0 +1,90 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 3089 >>
+stream
+BT /F2 18.00 Tf 1 0 0 1 40.00 800.00 Tm (SETTLEMENT STATEMENT) Tj ET
+BT /F2 11.00 Tf 1 0 0 1 40.00 775.00 Tm (Customer: Ashok) Tj ET
+BT /F2 11.00 Tf 1 0 0 1 400.00 775.00 Tm (Invoice No: 4) Tj ET
+BT /F1 10.00 Tf 1 0 0 1 40.00 758.00 Tm (Date Range: 24-08-2026  to  28-08-2026) Tj ET
+0.00 G 1.00 w 40.00 750.00 m 555.00 750.00 l S
+BT /F2 13.00 Tf 1 0 0 1 40.00 730.00 Tm (Grand Total Summary) Tj ET
+0.85 g 40.00 714.00 515.00 22.00 re f
+BT /F2 10.00 Tf 1 0 0 1 44.00 720.00 Tm (Product) Tj ET
+BT /F2 10.00 Tf 1 0 0 1 185.20 720.00 Tm (Quantity) Tj ET
+BT /F2 10.00 Tf 1 0 0 1 307.60 720.00 Tm (Rate) Tj ET
+BT /F2 10.00 Tf 1 0 0 1 406.40 720.00 Tm (Amount) Tj ET
+0.20 G 0.75 w 40.00 714.00 m 555.00 714.00 l S
+0.20 G 0.75 w 40.00 736.00 m 555.00 736.00 l S
+BT /F1 10.00 Tf 1 0 0 1 44.00 694.00 Tm (p1 (kg)) Tj ET
+BT /F1 10.00 Tf 1 0 0 1 269.90 694.00 Tm (3) Tj ET
+BT /F1 10.00 Tf 1 0 0 1 344.00 694.00 Tm (Rs. 500.00) Tj ET
+BT /F1 10.00 Tf 1 0 0 1 493.80 694.00 Tm (Rs. 1,500.00) Tj ET
+0.70 G 0.50 w 40.00 690.00 m 555.00 690.00 l S
+0.92 g 40.00 670.00 515.00 22.00 re f
+BT /F2 10.00 Tf 1 0 0 1 44.00 676.00 Tm (TOTAL) Tj ET
+BT /F2 10.00 Tf 1 0 0 1 487.80 676.00 Tm (Rs. 1,500.00) Tj ET
+0.20 G 0.75 w 40.00 670.00 m 555.00 670.00 l S
+0.20 G 0.75 w 40.00 692.00 m 555.00 692.00 l S
+BT /F2 13.00 Tf 1 0 0 1 40.00 638.00 Tm (Day-wise Breakdown) Tj ET
+0.85 g 40.00 622.00 515.00 22.00 re f
+BT /F2 10.00 Tf 1 0 0 1 44.00 628.00 Tm (28-08-2026 (Friday)) Tj ET
+BT /F2 10.00 Tf 1 0 0 1 184.00 628.00 Tm (Product) Tj ET
+BT /F2 10.00 Tf 1 0 0 1 265.20 628.00 Tm (Quantity) Tj ET
+BT /F2 10.00 Tf 1 0 0 1 367.60 628.00 Tm (Rate) Tj ET
+BT /F2 10.00 Tf 1 0 0 1 406.40 628.00 Tm (Amount) Tj ET
+0.20 G 0.75 w 40.00 622.00 m 555.00 622.00 l S
+0.20 G 0.75 w 40.00 644.00 m 555.00 644.00 l S
+BT /F1 10.00 Tf 1 0 0 1 184.00 602.00 Tm (p1) Tj ET
+BT /F1 10.00 Tf 1 0 0 1 349.90 602.00 Tm (3) Tj ET
+BT /F1 10.00 Tf 1 0 0 1 384.00 602.00 Tm (Rs. 500.00) Tj ET
+BT /F1 10.00 Tf 1 0 0 1 493.80 602.00 Tm (Rs. 1,500.00) Tj ET
+0.70 G 0.50 w 40.00 598.00 m 555.00 598.00 l S
+BT /F2 10.00 Tf 1 0 0 1 310.00 584.00 Tm (Total) Tj ET
+BT /F2 10.00 Tf 1 0 0 1 487.80 584.00 Tm (Rs. 1,500.00) Tj ET
+0.40 G 0.50 w 40.00 580.00 m 555.00 580.00 l S
+0.00 G 1.00 w 300.00 574.00 m 555.00 574.00 l S
+0.00 G 1.00 w 300.00 474.00 m 555.00 474.00 l S
+0.00 G 1.00 w 300.00 574.00 m 300.00 474.00 l S
+0.00 G 1.00 w 555.00 574.00 m 555.00 474.00 l S
+BT /F2 11.00 Tf 1 0 0 1 310.00 562.00 Tm (Payment Summary) Tj ET
+BT /F1 10.00 Tf 1 0 0 1 310.00 549.00 Tm (Previous Balance) Tj ET
+BT /F1 10.00 Tf 1 0 0 1 504.20 549.00 Tm (Rs. 0.00) Tj ET
+BT /F1 10.00 Tf 1 0 0 1 310.00 531.00 Tm (Current Amount) Tj ET
+BT /F1 10.00 Tf 1 0 0 1 483.80 531.00 Tm (Rs. 1,500.00) Tj ET
+BT /F2 10.00 Tf 1 0 0 1 310.00 513.00 Tm (Total Due) Tj ET
+BT /F2 10.00 Tf 1 0 0 1 477.80 513.00 Tm (Rs. 1,500.00) Tj ET
+BT /F1 10.00 Tf 1 0 0 1 310.00 495.00 Tm (Amount Paid) Tj ET
+BT /F1 10.00 Tf 1 0 0 1 494.00 495.00 Tm (Rs. 500.00) Tj ET
+BT /F2 10.00 Tf 1 0 0 1 310.00 477.00 Tm (Balance Carried Forward) Tj ET
+BT /F2 10.00 Tf 1 0 0 1 477.80 477.00 Tm (Rs. 1,000.00) Tj ET
+endstream
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000212 00000 n 
+0000000314 00000 n 
+0000000456 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R >>
+startxref
+3597
+%%EOF
