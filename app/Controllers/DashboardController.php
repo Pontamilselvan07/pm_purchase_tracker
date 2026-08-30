@@ -29,24 +29,22 @@ class DashboardController extends BaseController
 
     /**
      * Admin dashboard.
-     * Outstanding balance = per customer, the balance_due of their MOST RECENT
-     * invoice only, summed across customers (never a naive SUM across invoices,
-     * which would double-count carried-forward balances).
+     * High-level business, financial health, debtor ranking, and system metrics.
      */
     public function index(): void
     {
         $db = Database::getInstance();
 
-        $stats = [
-            'total_customers' => (int) $db->fetchOne(
-                "SELECT COUNT(*) AS c FROM users WHERE role = 'customer'"
-            )['c'],
-            'total_products' => (int) $db->fetchOne('SELECT COUNT(*) AS c FROM products')['c'],
-            'outstanding_total' => 0.0,
-        ];
+        $totalSales = (float) ($db->fetchOne(
+            "SELECT COALESCE(SUM(current_amount), 0) AS total FROM invoices"
+        )['total'] ?? 0);
 
-        // [FIXED #1] Corrected outstanding: most recent invoice per customer only.
-        $stats['outstanding_total'] = (float) $db->fetchOne(
+        $totalReceived = (float) ($db->fetchOne(
+            "SELECT COALESCE(SUM(amount), 0) AS total FROM payments"
+        )['total'] ?? 0);
+
+        // Outstanding balance: sum of most recent invoice balance_due per customer
+        $pendingBalance = (float) ($db->fetchOne(
             "SELECT COALESCE(SUM(i.balance_due), 0) AS total
              FROM invoices i
              INNER JOIN (
@@ -54,110 +52,151 @@ class DashboardController extends BaseController
                  FROM invoices
                  GROUP BY customer_id
              ) latest ON latest.customer_id = i.customer_id AND latest.latest_no = i.invoice_no"
-        )['total'];
+        )['total'] ?? 0);
 
-        $recentSettlements = $db->query(
+        $totalPurchases = (int) ($db->fetchOne("SELECT COUNT(*) AS c FROM purchases")['c'] ?? 0);
+        $totalInvoices = (int) ($db->fetchOne("SELECT COUNT(*) AS c FROM invoices")['c'] ?? 0);
+
+        $kpis = [
+            'total_sales' => $totalSales,
+            'total_received' => $totalReceived,
+            'pending_balance' => $pendingBalance,
+            'total_purchases' => $totalPurchases,
+            'total_invoices' => $totalInvoices,
+        ];
+
+        // Top Customers by Pending Balance (Limit 5)
+        $topPendingCustomers = $db->query(
+            "SELECT u.id, u.name, u.phone,
+                    i.balance_due,
+                    (SELECT COUNT(*) FROM invoices WHERE customer_id = u.id) AS invoice_count,
+                    (SELECT COALESCE(SUM(pay.amount), 0) FROM payments pay JOIN invoices inv ON inv.invoice_no = pay.invoice_no WHERE inv.customer_id = u.id) AS total_paid
+             FROM users u
+             JOIN invoices i ON i.customer_id = u.id
+             INNER JOIN (
+                 SELECT customer_id, MAX(invoice_no) AS latest_no
+                 FROM invoices
+                 GROUP BY customer_id
+             ) latest ON latest.customer_id = i.customer_id AND latest.latest_no = i.invoice_no
+             WHERE i.balance_due > 0
+             ORDER BY i.balance_due DESC
+             LIMIT 5"
+        );
+
+        // Recent Open / Unpaid Invoices (Limit 5)
+        $recentUnpaidInvoices = $db->query(
             "SELECT i.*, u.name AS customer_name
              FROM invoices i
              JOIN users u ON u.id = i.customer_id
+             WHERE i.balance_due > 0
              ORDER BY i.invoice_no DESC
              LIMIT 5"
         );
 
+        // System Health Stats
+        $systemStats = [
+            'active_customers' => (int) ($db->fetchOne("SELECT COUNT(*) AS c FROM users WHERE role = 'customer' AND status = 'active'")['c'] ?? 0),
+            'inactive_customers' => (int) ($db->fetchOne("SELECT COUNT(*) AS c FROM users WHERE role = 'customer' AND status = 'inactive'")['c'] ?? 0),
+            'total_products' => (int) ($db->fetchOne("SELECT COUNT(*) AS c FROM products WHERE status = 'active'")['c'] ?? 0),
+            'total_managers' => (int) ($db->fetchOne("SELECT COUNT(*) AS c FROM users WHERE role = 'manager' AND status = 'active'")['c'] ?? 0),
+            'total_admins' => (int) ($db->fetchOne("SELECT COUNT(*) AS c FROM users WHERE role = 'admin' AND status = 'active'")['c'] ?? 0),
+        ];
+
         $this->view('dashboard/admin', [
             'title' => 'Admin Dashboard',
-            'stats' => $stats,
-            'recentSettlements' => $recentSettlements,
+            'kpis' => $kpis,
+            'topPendingCustomers' => $topPendingCustomers,
+            'recentUnpaidInvoices' => $recentUnpaidInvoices,
+            'systemStats' => $systemStats,
         ]);
     }
 
     /**
-     * Manager dashboard — read-only view of everything, no user management.
+     * Manager dashboard — operational day-to-day workflow, pending customer purchases.
      */
     public function managerIndex(): void
     {
         $db = Database::getInstance();
 
-        $stats = [
-            'today_count' => 0,
-            'today_qty' => 0.0,
-            'unsettled_count' => 0,
-            'outstanding_total' => 0.0,
-        ];
-
         $today = $db->fetchOne(
-            'SELECT COUNT(*) AS c, COALESCE(SUM(quantity), 0) AS q FROM purchases WHERE purchase_date = ?',
+            'SELECT COUNT(DISTINCT p.id) AS c, COALESCE(SUM(pi.quantity), 0) AS q
+             FROM purchases p
+             LEFT JOIN purchase_items pi ON pi.purchase_id = p.id
+             WHERE p.purchase_date = ?',
             [date('Y-m-d')]
         );
-        $stats['today_count'] = (int) $today['c'];
-        $stats['today_qty'] = (float) $today['q'];
 
-        $stats['unsettled_count'] = (int) $db->fetchOne(
-            'SELECT COUNT(*) AS c FROM purchases WHERE invoice_no IS NULL'
-        )['c'];
+        $stats = [
+            'today_count' => (int) ($today['c'] ?? 0),
+            'today_qty' => (float) ($today['q'] ?? 0),
+            'unsettled_count' => (int) ($db->fetchOne('SELECT COUNT(*) AS c FROM purchases WHERE invoice_no IS NULL')['c'] ?? 0),
+            'active_products' => (int) ($db->fetchOne("SELECT COUNT(*) AS c FROM products WHERE status = 'active'")['c'] ?? 0),
+            'active_customers' => (int) ($db->fetchOne("SELECT COUNT(*) AS c FROM users WHERE role = 'customer' AND status = 'active'")['c'] ?? 0),
+        ];
 
-        // Same corrected rule as admin dashboard.
-        $stats['outstanding_total'] = (float) $db->fetchOne(
-            "SELECT COALESCE(SUM(i.balance_due), 0) AS total
-             FROM invoices i
-             INNER JOIN (
-                 SELECT customer_id, MAX(invoice_no) AS latest_no
-                 FROM invoices
-                 GROUP BY customer_id
-             ) latest ON latest.customer_id = i.customer_id AND latest.latest_no = i.invoice_no"
-        )['total'];
-
-        $recentPurchases = $db->query(
-            "SELECT p.*, u.name AS customer_name, pr.name AS product_name, pr.unit
-             FROM purchases p
-             JOIN users u ON u.id = p.customer_id
-             JOIN products pr ON pr.id = p.product_id
-             ORDER BY p.purchase_date DESC, p.purchase_time DESC, p.id DESC
-             LIMIT 10"
+        // Customer Unsettled Purchases Overview (Actionable for Manager)
+        $customerOverview = $db->query(
+            "SELECT u.id, u.name, u.phone,
+                    COUNT(p.id) AS unsettled_count
+             FROM users u
+             LEFT JOIN purchases p ON p.customer_id = u.id AND p.invoice_no IS NULL
+             WHERE u.role = 'customer' AND u.status = 'active'
+             GROUP BY u.id
+             ORDER BY unsettled_count DESC, u.name ASC
+             LIMIT 8"
         );
 
-        $recentSettlements = $db->query(
-            "SELECT i.*, u.name AS customer_name
-             FROM invoices i
-             JOIN users u ON u.id = i.customer_id
-             ORDER BY i.invoice_no DESC
+        // Recent Purchases Activity (Limit 5)
+        $recentPurchases = $db->query(
+            "SELECT p.*, u.name AS customer_name,
+                    COUNT(pi.id) AS total_items,
+                    COALESCE(SUM(pi.quantity), 0) AS total_quantity
+             FROM purchases p
+             JOIN users u ON u.id = p.customer_id
+             LEFT JOIN purchase_items pi ON pi.purchase_id = p.id
+             GROUP BY p.id
+             ORDER BY p.purchase_date DESC, p.purchase_time DESC, p.id DESC
              LIMIT 5"
         );
 
         $this->view('dashboard/manager', [
             'title' => 'Manager Dashboard',
             'stats' => $stats,
+            'customerOverview' => $customerOverview,
             'recentPurchases' => $recentPurchases,
-            'recentSettlements' => $recentSettlements,
         ]);
     }
 
     /**
-     * Customer dashboard — own recent purchases + own outstanding balance
-     * (latest invoice balance_due; 0 when no invoice exists yet).
+     * Customer dashboard — personal balance + recent 5 purchases and settlements.
      */
     public function customerIndex(): void
     {
         $db = Database::getInstance();
         $customerId = Auth::id();
 
-        // Latest invoice only → its balance_due is the outstanding amount.
+        // Latest invoice balance_due
         $latestInvoice = $db->fetchOne(
             'SELECT * FROM invoices WHERE customer_id = ? ORDER BY invoice_no DESC LIMIT 1',
             [$customerId]
         );
         $outstanding = $latestInvoice ? (float) $latestInvoice['balance_due'] : 0.0;
 
+        // Recent 5 Purchases
         $recentPurchases = $db->query(
-            "SELECT p.*, pr.name AS product_name, pr.unit
+            "SELECT p.*,
+                    COUNT(pi.id) AS total_items,
+                    COALESCE(SUM(pi.quantity), 0) AS total_quantity
              FROM purchases p
-             JOIN products pr ON pr.id = p.product_id
+             LEFT JOIN purchase_items pi ON pi.purchase_id = p.id
              WHERE p.customer_id = ?
+             GROUP BY p.id
              ORDER BY p.purchase_date DESC, p.purchase_time DESC, p.id DESC
-             LIMIT 10",
+             LIMIT 5",
             [$customerId]
         );
 
+        // Recent 5 Settlements
         $myInvoices = $db->query(
             'SELECT * FROM invoices WHERE customer_id = ? ORDER BY invoice_no DESC LIMIT 5',
             [$customerId]

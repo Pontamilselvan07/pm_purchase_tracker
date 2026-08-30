@@ -26,6 +26,7 @@ CREATE TABLE users (
 CREATE TABLE products (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(150) NOT NULL,
+    short_name VARCHAR(50) NULL,
     unit ENUM('kg', 'piece') NOT NULL DEFAULT 'kg',
     default_rate DECIMAL(10,2) NULL,
     status ENUM('active', 'inactive') NOT NULL DEFAULT 'active',
@@ -34,29 +35,43 @@ CREATE TABLE products (
 );
 
 -- =========================================================
--- PURCHASES (daily entries customers/admin log)
+-- PURCHASES (purchase orders / checkout sessions)
 -- =========================================================
 CREATE TABLE purchases (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     customer_id BIGINT UNSIGNED NOT NULL,
-    product_id BIGINT UNSIGNED NOT NULL,
-    quantity DECIMAL(10,2) NOT NULL,
     purchase_date DATE NOT NULL,
     purchase_time TIME NOT NULL,
     invoice_no INT UNSIGNED NULL,
+    notes TEXT NULL,
     created_by BIGINT UNSIGNED NOT NULL,
     updated_by BIGINT UNSIGNED NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 
     FOREIGN KEY (customer_id) REFERENCES users(id),
-    FOREIGN KEY (product_id) REFERENCES products(id),
     FOREIGN KEY (created_by) REFERENCES users(id),
     FOREIGN KEY (updated_by) REFERENCES users(id),
 
     INDEX idx_purchase_customer_datetime (customer_id, purchase_date, purchase_time),
-    INDEX idx_purchase_product_date (product_id, purchase_date),
     INDEX idx_purchase_invoice (invoice_no)
+);
+
+-- =========================================================
+-- PURCHASE ITEMS (individual product line items)
+-- =========================================================
+CREATE TABLE purchase_items (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    purchase_id BIGINT UNSIGNED NOT NULL,
+    product_id BIGINT UNSIGNED NOT NULL,
+    quantity DECIMAL(10,2) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (purchase_id) REFERENCES purchases(id) ON DELETE CASCADE,
+    FOREIGN KEY (product_id) REFERENCES products(id),
+
+    INDEX idx_item_purchase (purchase_id),
+    INDEX idx_item_product (product_id)
 );
 
 -- =========================================================

@@ -59,11 +59,16 @@
                 <?php else: ?>
                     <div class="product-list">
                         <?php foreach ($products as $i => $product): ?>
-                            <?php $unit = $product['unit'] === 'piece' ? 'pcs' : $product['unit']; ?>
+                            <?php
+                                $unit = $product['unit'] === 'piece' ? 'pcs' : $product['unit'];
+                                $shortName = !empty($product['short_name'])
+                                    ? $product['short_name']
+                                    : mb_substr($product['name'], 0, 2);
+                            ?>
                             <div class="product-card" data-id="<?= (int) $product['id'] ?>" data-name="<?= View::e($product['name']) ?>" data-unit="<?= View::e($unit) ?>" data-color="<?= ($i % 5) + 1 ?>">
                                 <div class="product-main">
                                     <div class="product-name-wrap">
-                                        <span class="product-avatar c-<?= ($i % 5) + 1 ?>">🍃</span>
+                                        <span class="product-avatar c-<?= ($i % 5) + 1 ?>"><?= View::e($shortName) ?></span>
                                         <label for="p-qty-<?= (int) $product['id'] ?>" class="p-name"><?= View::e($product['name']) ?></label>
                                     </div>
                                     <div class="qty-input-wrap">

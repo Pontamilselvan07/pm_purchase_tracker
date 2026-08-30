@@ -10,16 +10,69 @@ use App\Core\View;
 class UserController extends BaseController
 {
     /**
-     * List all users.
+     * List all users with pagination.
      */
     public function index(): void
     {
         $db = Database::getInstance();
-        $users = $db->query('SELECT * FROM users ORDER BY role, name');
+        $page = max(1, (int) ($this->get('page') ?? 1));
+        $perPage = 10;
+
+        $totalRecords = (int) ($db->fetchOne('SELECT COUNT(*) AS total FROM users')['total'] ?? 0);
+        $totalPages = max(1, (int) ceil($totalRecords / $perPage));
+        if ($page > $totalPages) {
+            $page = $totalPages;
+        }
+        $offset = ($page - 1) * $perPage;
+
+        $users = $db->query(
+            "SELECT * FROM users ORDER BY role, name LIMIT {$perPage} OFFSET {$offset}"
+        );
 
         $this->view('users/index', [
             'title' => 'Users',
             'users' => $users,
+            'page' => $page,
+            'totalPages' => $totalPages,
+            'totalRecords' => $totalRecords,
+        ]);
+    }
+
+    /**
+     * Show detailed user view.
+     */
+    public function show(int $id): void
+    {
+        $db = Database::getInstance();
+        $user = $db->fetchOne('SELECT * FROM users WHERE id = ?', [$id]);
+
+        if (!$user) {
+            View::flash('error', 'User not found.');
+            $this->redirect('/users');
+            return;
+        }
+
+        $purchaseStats = $db->fetchOne(
+            "SELECT COUNT(p.id) AS total_purchases,
+                    SUM(CASE WHEN p.invoice_no IS NULL THEN 1 ELSE 0 END) AS unsettled_purchases
+             FROM purchases p
+             WHERE p.customer_id = ?",
+            [$id]
+        );
+
+        $invoiceStats = $db->fetchOne(
+            "SELECT COUNT(i.invoice_no) AS total_invoices,
+                    COALESCE(SUM(i.balance_due), 0) AS total_balance_due
+             FROM invoices i
+             WHERE i.customer_id = ?",
+            [$id]
+        );
+
+        $this->view('users/show', [
+            'title' => $user['name'],
+            'user' => $user,
+            'purchaseStats' => $purchaseStats,
+            'invoiceStats' => $invoiceStats,
         ]);
     }
 

@@ -85,7 +85,7 @@ class View
     }
 
     /**
-     * Get the day name for a date.
+     * Get the 3-letter abbreviated day name for a date (SUN, MON, TUE, WED, THU, FRI, SAT).
      */
     public static function dayName($value): string
     {
@@ -93,7 +93,7 @@ class View
             return '';
         }
         $d = new \DateTime($value);
-        return $d->format('l');
+        return strtoupper($d->format('D'));
     }
 
     /**

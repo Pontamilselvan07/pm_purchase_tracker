@@ -115,7 +115,7 @@
             tr.innerHTML = '<td><span class="cart-pname">' + item.name + '</span> <span style="color:#64748b; font-size:12px;">(' + item.unit + ')</span></td>' +
                 '<td><div class="cart-stepper">' +
                 '<button type="button" class="stepper-btn s-min" aria-label="Decrease">&minus;</button>' +
-                '<input type="number" step="1" min="0.01" class="stepper-input" value="' + item.qty + '">' +
+                '<input type="number" step="any" min="0.01" class="stepper-input" value="' + item.qty + '">' +
                 '<button type="button" class="stepper-btn s-plus" aria-label="Increase">&plus;</button>' +
                 '</div></td>' +
                 '<td><button type="button" class="btn-remove" aria-label="Remove item">&times;</button></td>';

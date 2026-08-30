@@ -33,12 +33,29 @@ class SettlementController extends BaseController
 
         $whereSql = $where ? ('WHERE ' . implode(' AND ', $where)) : '';
 
+        $page = max(1, (int) ($this->get('page') ?? 1));
+        $perPage = 10;
+
+        $countRow = $db->fetchOne(
+            "SELECT COUNT(*) AS total
+             FROM invoices i
+             {$whereSql}",
+            $params
+        );
+        $totalRecords = (int) ($countRow['total'] ?? 0);
+        $totalPages = max(1, (int) ceil($totalRecords / $perPage));
+        if ($page > $totalPages) {
+            $page = $totalPages;
+        }
+        $offset = ($page - 1) * $perPage;
+
         $invoices = $db->query(
             "SELECT i.*, u.name AS customer_name
              FROM invoices i
              JOIN users u ON u.id = i.customer_id
              {$whereSql}
-             ORDER BY i.invoice_no DESC",
+             ORDER BY i.invoice_no DESC
+             LIMIT {$perPage} OFFSET {$offset}",
             $params
         );
 
@@ -51,6 +68,70 @@ class SettlementController extends BaseController
             'invoices' => $invoices,
             'customers' => $customers,
             'selectedCustomerId' => $selectedCustomerId,
+            'isStaff' => $isStaff,
+            'page' => $page,
+            'totalPages' => $totalPages,
+            'totalRecords' => $totalRecords,
+        ]);
+    }
+
+    /**
+     * Show detailed on-screen view of an invoice settlement.
+     */
+    public function show(int $id): void
+    {
+        $db = Database::getInstance();
+        $isStaff = Auth::isStaff();
+
+        $invoice = $db->fetchOne(
+            "SELECT i.*, u.name AS customer_name, u.phone AS customer_phone, u.email AS customer_email,
+                    cb.name AS created_by_name
+             FROM invoices i
+             JOIN users u ON u.id = i.customer_id
+             LEFT JOIN users cb ON cb.id = i.created_by
+             WHERE i.invoice_no = ?",
+            [$id]
+        );
+
+        if (!$invoice) {
+            View::flash('error', 'Invoice not found.');
+            $this->redirect('/settlements');
+            return;
+        }
+
+        if (!$isStaff && (int) $invoice['customer_id'] !== (int) Auth::id()) {
+            View::flash('error', 'Access denied.');
+            $this->redirect('/settlements');
+            return;
+        }
+
+        // Get purchases and items for this invoice
+        $purchases = $db->query(
+            "SELECT p.id, p.purchase_date, p.purchase_time,
+                    pi.product_id, pi.quantity, pr.name AS product_name, pr.unit
+             FROM purchases p
+             JOIN purchase_items pi ON pi.purchase_id = p.id
+             JOIN products pr ON pr.id = pi.product_id
+             WHERE p.invoice_no = ?
+             ORDER BY p.purchase_date ASC, p.purchase_time ASC, p.id ASC",
+            [$id]
+        );
+
+        // Get payment history
+        $payments = $db->query(
+            "SELECT pay.*, u.name AS recorded_by_name
+             FROM payments pay
+             LEFT JOIN users u ON u.id = pay.created_by
+             WHERE pay.invoice_no = ?
+             ORDER BY pay.payment_date DESC, pay.id DESC",
+            [$id]
+        );
+
+        $this->view('settlements/show', [
+            'title' => 'Invoice #' . $id,
+            'invoice' => $invoice,
+            'purchases' => $purchases,
+            'payments' => $payments,
             'isStaff' => $isStaff,
         ]);
     }
@@ -311,14 +392,14 @@ class SettlementController extends BaseController
             $db->execute('UPDATE invoices SET pdf_path = ? WHERE invoice_no = ?', [$relativePath, $invoiceNo]);
 
             // Stamp all included purchases with the new invoice number.
-            $ids = array_map('intval', array_column($purchases, 'id'));
-            $placeholders = implode(',', array_fill(0, count($ids), '?'));
+            $purchaseIds = array_values(array_unique(array_map('intval', array_column($purchases, 'purchase_id'))));
+            $placeholders = implode(',', array_fill(0, count($purchaseIds), '?'));
             $stamped = $db->execute(
                 "UPDATE purchases SET invoice_no = ? WHERE id IN ({$placeholders}) AND invoice_no IS NULL",
-                array_merge([$invoiceNo], $ids)
+                array_merge([$invoiceNo], $purchaseIds)
             );
 
-            if ($stamped !== count($ids)) {
+            if ($stamped !== count($purchaseIds)) {
                 throw new \RuntimeException('Purchase stamping mismatch — rolling back.');
             }
 
@@ -480,13 +561,16 @@ class SettlementController extends BaseController
     private function collectUnsettledPurchases(Database $db, int $customerId, string $from, string $to): array
     {
         return $db->query(
-            "SELECT p.*, pr.name AS product_name, pr.unit
+            "SELECT p.id AS purchase_id, p.customer_id, p.purchase_date, p.purchase_time, p.invoice_no,
+                    pi.id AS item_id, pi.product_id, pi.quantity,
+                    pr.name AS product_name, pr.unit
              FROM purchases p
-             JOIN products pr ON pr.id = p.product_id
+             JOIN purchase_items pi ON pi.purchase_id = p.id
+             JOIN products pr ON pr.id = pi.product_id
              WHERE p.customer_id = ?
                AND p.invoice_no IS NULL
                AND p.purchase_date BETWEEN ? AND ?
-             ORDER BY p.purchase_date ASC, p.purchase_time ASC, p.id ASC",
+             ORDER BY p.purchase_date ASC, p.purchase_time ASC, p.id ASC, pi.id ASC",
             [$customerId, $from, $to]
         );
     }

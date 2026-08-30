@@ -6,8 +6,12 @@
     <form method="POST" action="<?= base_path('/products/' . $product['id'] . '/update') ?>">
         <?= \App\Core\CSRF::field() ?>
         <div class="form-group">
-            <label for="name">Product Name</label>
+            <label for="name">Product Name *</label>
             <input type="text" id="name" name="name" class="form-control" value="<?= \App\Core\View::e($product['name']) ?>" required>
+        </div>
+        <div class="form-group">
+            <label for="short_name">Short Name / Badge Text (1-3 chars)</label>
+            <input type="text" id="short_name" name="short_name" class="form-control" maxlength="10" value="<?= \App\Core\View::e($product['short_name'] ?? '') ?>" placeholder="e.g. சா, SP, க, கப">
         </div>
         <div class="form-group">
             <label for="unit">Unit</label>
