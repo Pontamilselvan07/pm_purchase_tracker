@@ -73,6 +73,18 @@ class View
     }
 
     /**
+     * Format a time for display in 12-hour format with AM/PM (e.g. 08:30 PM).
+     */
+    public static function time($value): string
+    {
+        if (empty($value)) {
+            return '';
+        }
+        $d = new \DateTime($value);
+        return $d->format('h:i A');
+    }
+
+    /**
      * Get the day name for a date.
      */
     public static function dayName($value): string

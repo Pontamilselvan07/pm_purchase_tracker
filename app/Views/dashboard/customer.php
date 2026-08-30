@@ -28,7 +28,7 @@
                 <?php foreach ($recentPurchases as $p): ?>
                 <tr>
                     <td><?= View::date($p['purchase_date']) ?> <span class="text-muted">(<?= View::dayName($p['purchase_date']) ?>)</span></td>
-                    <td><?= View::e(substr((string) $p['purchase_time'], 0, 5)) ?></td>
+                    <td><?= View::time($p['purchase_time']) ?></td>
                     <td><?= View::e($p['product_name']) ?></td>
                     <td><?= View::e(rtrim(rtrim(number_format((float) $p['quantity'], 2), '0'), '.')) ?> <?= View::e($p['unit']) ?></td>
                     <td>

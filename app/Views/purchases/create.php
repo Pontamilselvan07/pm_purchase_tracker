@@ -1,53 +1,177 @@
 <?php /** @var array $customers @var array $products @var bool $isStaff */ ?>
 <?php use App\Core\View; ?>
+<?php $stylesheets = ['/css/purchase-cart.css']; ?>
+<?php $scripts = ['/js/purchase-cart.js']; ?>
 
-<h1>Log Purchase</h1>
+<div class="purchase-container">
+    <h1 class="page-title">New Purchase</h1>
 
-<div class="card" style="max-width:560px;">
-    <form method="post" action="<?= base_path('/purchases/store') ?>">
+    <form method="post" action="<?= base_path('/purchases/store') ?>" id="purchase-cart-form">
         <?= \App\Core\CSRF::field() ?>
 
-        <?php if ($isStaff): ?>
-        <div class="form-group">
-            <label for="customer_id">Customer *</label>
-            <select name="customer_id" id="customer_id" required>
-                <option value="">-- Select customer --</option>
-                <?php foreach ($customers as $c): ?>
-                    <option value="<?= (int) $c['id'] ?>"><?= View::e($c['name']) ?></option>
-                <?php endforeach; ?>
-            </select>
-        </div>
-        <?php endif; ?>
+        <div class="purchase-panels">
+            <!-- Step 1: Purchase Details -->
+            <div class="panel-card" id="purchase-details-step">
+                <div class="panel-header">
+                    <span class="panel-icon purple">📋</span>
+                    <div>
+                        <h2>Purchase Details</h2>
+                        <p class="panel-sub">Enter purchase date and time</p>
+                    </div>
+                </div>
 
-        <div class="form-group">
-            <label for="product_id">Product *</label>
-            <select name="product_id" id="product_id" required>
-                <option value="">-- Select product --</option>
-                <?php foreach ($products as $p): ?>
-                    <option value="<?= (int) $p['id'] ?>"><?= View::e($p['name']) ?> (<?= View::e($p['unit']) ?>)</option>
-                <?php endforeach; ?>
-            </select>
-        </div>
+                <?php if ($isStaff): ?>
+                    <div class="form-group">
+                        <label for="customer_id">Customer *</label>
+                        <select name="customer_id" id="customer_id" required>
+                            <option value="">-- Select customer --</option>
+                            <?php foreach ($customers as $customer): ?>
+                                <option value="<?= (int) $customer['id'] ?>"><?= View::e($customer['name']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                <?php endif; ?>
 
-        <div class="grid-2">
-            <div class="form-group">
-                <label for="quantity">Quantity *</label>
-                <input type="number" name="quantity" id="quantity" step="0.01" min="0.01" required placeholder="e.g. 2.50">
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label for="purchase_date">Date *</label>
+                        <input type="date" name="purchase_date" id="purchase_date" value="<?= date('Y-m-d') ?>" max="<?= date('Y-m-d') ?>" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="purchase_time">Time *</label>
+                        <input type="time" name="purchase_time" id="purchase_time" value="<?= date('H:i') ?>" required>
+                    </div>
+                </div>
             </div>
-            <div class="form-group">
-                <label for="purchase_date">Date *</label>
-                <input type="date" name="purchase_date" id="purchase_date" value="<?= date('Y-m-d') ?>" max="<?= date('Y-m-d') ?>" required>
+
+            <!-- Step 1: Products -->
+            <div class="panel-card" id="product-step">
+                <div class="panel-header">
+                    <span class="panel-icon green">📦</span>
+                    <div>
+                        <h2>Products</h2>
+                        <p class="panel-sub">Select quantity for each product</p>
+                    </div>
+                </div>
+
+                <?php if (empty($products)): ?>
+                    <p class="text-muted">No active products available.</p>
+                <?php else: ?>
+                    <div class="product-list">
+                        <?php foreach ($products as $i => $product): ?>
+                            <?php $unit = $product['unit'] === 'piece' ? 'pcs' : $product['unit']; ?>
+                            <div class="product-card" data-id="<?= (int) $product['id'] ?>" data-name="<?= View::e($product['name']) ?>" data-unit="<?= View::e($unit) ?>" data-color="<?= ($i % 5) + 1 ?>">
+                                <div class="product-main">
+                                    <div class="product-name-wrap">
+                                        <span class="product-avatar c-<?= ($i % 5) + 1 ?>">🍃</span>
+                                        <label for="p-qty-<?= (int) $product['id'] ?>" class="p-name"><?= View::e($product['name']) ?></label>
+                                    </div>
+                                    <div class="qty-input-wrap">
+                                        <input type="number" class="p-qty" id="p-qty-<?= (int) $product['id'] ?>" step="0.01" min="0" placeholder="0">
+                                        <span class="unit-tag"><?= View::e($unit) ?></span>
+                                    </div>
+                                </div>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+
+                    <!-- Simple < CurrentPage > Pagination -->
+                    <div class="simple-pagination" id="product-pagination">
+                        <button type="button" class="page-arrow" id="pagination-prev" aria-label="Previous">&lt;</button>
+                        <span class="page-current" id="pagination-status">1</span>
+                        <button type="button" class="page-arrow" id="pagination-next" aria-label="Next">&gt;</button>
+                    </div>
+
+                    <!-- Side-by-side bottom buttons -->
+                    <div class="bottom-btns">
+                        <a href="<?= base_path('/purchases') ?>" class="btn btn-cancel">Cancel</a>
+                        <button type="button" class="btn btn-primary" id="go-to-cart">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="9" cy="21" r="1"></circle>
+                                <circle cx="20" cy="21" r="1"></circle>
+                                <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+                            </svg>
+                            <span>Go to Cart</span>
+                        </button>
+                    </div>
+                <?php endif; ?>
+            </div>
+
+            <!-- Step 2: Cart Review -->
+            <div class="panel-card is-hidden" id="cart-step">
+                <div class="panel-header">
+                    <span class="panel-icon blue">🛒</span>
+                    <div>
+                        <h2>Your Cart</h2>
+                        <p class="panel-sub">Review your items before purchasing</p>
+                    </div>
+                </div>
+
+                <!-- Meta Summary Strip (Date & Time only) -->
+                <div class="cart-meta-strip">
+                    <div class="meta-item"><span>📅 Date</span><strong id="cart-date">-</strong></div>
+                    <div class="meta-item" style="text-align: right;"><span>🕒 Time</span><strong id="cart-time">-</strong></div>
+                </div>
+
+                <div id="cart-empty" class="text-muted text-center" style="padding: 20px;">No items selected.</div>
+
+                <div class="table-wrap">
+                    <table class="cart-table" id="cart-table">
+                        <thead>
+                            <tr>
+                                <th>PRODUCT</th>
+                                <th style="text-align:center;">QUANTITY</th>
+                                <th style="text-align:center;">ACTION</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cart-items"></tbody>
+                    </table>
+                </div>
+
+                <!-- Simple < CurrentPage > Pagination for Cart (10 per page) -->
+                <div class="simple-pagination" id="cart-pagination" style="display: none; margin-top: 0; margin-bottom: 14px;">
+                    <button type="button" class="page-arrow" id="cart-pagination-prev" aria-label="Previous">&lt;</button>
+                    <span class="page-current" id="cart-pagination-status">1</span>
+                    <button type="button" class="page-arrow" id="cart-pagination-next" aria-label="Next">&gt;</button>
+                </div>
+
+                <div class="cart-bottom-summary">
+                    <div class="summary-left">
+                        <span class="summary-box-icon">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                                <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+                                <line x1="12" y1="22.08" x2="12" y2="12"></line>
+                            </svg>
+                        </span>
+                        <div>
+                            <span class="summary-label">Total Items</span>
+                            <strong id="cart-total-items-badge" class="summary-val-blue">0 Products</strong>
+                        </div>
+                    </div>
+                    <div class="summary-right">
+                        <span class="summary-label">Total Quantity</span>
+                        <strong id="cart-bottom-total-qty" class="summary-val-blue">0 kg</strong>
+                    </div>
+                </div>
+
+                <div id="cart-inputs"></div>
+
+                <!-- Side-by-side bottom buttons: Back on Left, Purchase on Right -->
+                <div class="bottom-btns">
+                    <button type="button" class="btn btn-cancel" id="back-to-products">&larr; Back</button>
+                    <button type="submit" class="btn btn-primary" id="create-purchase" disabled>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="9" cy="21" r="1"></circle>
+                            <circle cx="20" cy="21" r="1"></circle>
+                            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+                        </svg>
+                        <span>Purchase</span>
+                    </button>
+                </div>
             </div>
         </div>
-
-        <div class="form-group">
-            <label for="purchase_time">Time *</label>
-            <input type="time" name="purchase_time" id="purchase_time" value="<?= date('H:i') ?>" required>
-        </div>
-
-        <p class="text-muted" style="margin-bottom:15px;">No price is entered here — rates are applied at settlement.</p>
-
-        <button type="submit" class="btn btn-success">Save Purchase</button>
-        <a href="<?= base_path('/purchases') ?>" class="btn" style="background:#95a5a6;">Cancel</a>
     </form>
 </div>
+
+

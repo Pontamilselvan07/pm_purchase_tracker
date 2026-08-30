@@ -4,6 +4,9 @@
 // Front Controller — single entry point
 // =========================================================
 
+// Set default timezone to Indian Standard Time (IST)
+date_default_timezone_set('Asia/Kolkata');
+
 // Base path auto-detection: works when deployed at a domain root
 // OR inside a subdirectory (e.g. /purchase_tracker/public).
 // SCRIPT_NAME examples:

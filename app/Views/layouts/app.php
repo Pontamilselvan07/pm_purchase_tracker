@@ -91,6 +91,9 @@
             .form-group input, .form-group select { padding: 8px 10px; font-size: 13px; }
         }
     </style>
+    <?php foreach (($stylesheets ?? []) as $stylesheet): ?>
+        <link rel="stylesheet" href="<?= \App\Core\View::e(base_path($stylesheet)) ?>">
+    <?php endforeach; ?>
 </head>
 <body>
     <?php if (\App\Core\Auth::check()): ?>
@@ -135,5 +138,8 @@
             document.getElementById('navLinks').classList.toggle('active');
         });
     </script>
+    <?php foreach (($scripts ?? []) as $script): ?>
+        <script src="<?= \App\Core\View::e(base_path($script)) ?>"></script>
+    <?php endforeach; ?>
 </body>
 </html>
