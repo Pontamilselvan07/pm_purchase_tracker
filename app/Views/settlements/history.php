@@ -1,12 +1,19 @@
-<?php /** @var array $invoices @var array $customers @var mixed $selectedCustomerId @var bool $isStaff */ ?>
+<?php /** @var array $invoices @var array $customers @var mixed $selectedCustomerId @var bool $isStaff @var int $page @var int $totalPages @var int $totalRecords */ ?>
 <?php use App\Core\View; ?>
 
-<h1><?= $isStaff ? 'Settlement History' : 'My Settlements' ?></h1>
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:10px;">
+    <h1 style="margin:0;"><?= $isStaff ? 'Settlement History' : 'My Settlements' ?></h1>
+    <?php if ($isStaff): ?>
+        <a href="<?= base_path('/settlements/create') ?>" class="btn btn-success">+ Create Settlement</a>
+    <?php else: ?>
+        <a href="<?= base_path('/purchases/create') ?>" class="btn btn-success">+ Add Purchase</a>
+    <?php endif; ?>
+</div>
 
 <?php if ($isStaff): ?>
-<div class="card">
-    <form method="get" action="<?= base_path('/settlements') ?>" style="display:flex; gap:10px; align-items:flex-end;">
-        <div class="form-group" style="margin-bottom:0; flex:1; max-width:320px;">
+<div class="card" style="margin-bottom:16px;">
+    <form method="get" action="<?= base_path('/settlements') ?>" style="display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap;">
+        <div class="form-group" style="margin-bottom:0; flex:1; min-width:200px; max-width:320px;">
             <label for="customer_id">Filter by customer</label>
             <select name="customer_id" id="customer_id">
                 <option value="">All customers</option>
@@ -18,65 +25,83 @@
             </select>
         </div>
         <button type="submit" class="btn">Filter</button>
-        <a href="<?= base_path('/settlements/create') ?>" class="btn btn-success">+ Create Settlement</a>
     </form>
 </div>
-<?php else: ?>
-<p style="margin-bottom:15px;"><a href="<?= base_path('/purchases/create') ?>" class="btn btn-success">+ Add Purchase</a></p>
 <?php endif; ?>
 
-<div class="card">
 <?php if (count($invoices) === 0): ?>
-    <p class="text-muted">No settlements found.</p>
+    <div class="card">
+        <p class="text-muted">No settlements found.</p>
+    </div>
 <?php else: ?>
     <div class="table-wrapper">
     <table>
             <thead>
                 <tr>
-                    <th>Invoice No</th>
+                    <th>Invoice #</th>
                     <?php if ($isStaff): ?><th>Customer</th><?php endif; ?>
-                    <th>Period</th>
-                    <th>Previous Bal.</th>
-                    <th>Current Amt</th>
-                    <th>Total Due</th>
-                    <th>Paid</th>
+                    <th class="hide-mobile">Period</th>
+                    <th class="hide-mobile">Total Due</th>
+                    <th class="hide-mobile">Paid</th>
                     <th>Balance Due</th>
-                    <th>Payment</th>
-                    <th>Actions</th>
+                    <th style="text-align:right;">Actions</th>
                 </tr>
             </thead>
             <tbody>
                 <?php foreach ($invoices as $i): ?>
                 <tr>
-                    <td>#<?= (int) $i['invoice_no'] ?></td>
+                    <td><strong>#<?= (int) $i['invoice_no'] ?></strong></td>
                     <?php if ($isStaff): ?><td><?= View::e($i['customer_name']) ?></td><?php endif; ?>
-                    <td><?= View::date($i['from_date']) ?> – <?= View::date($i['to_date']) ?></td>
-                    <td><?= View::money($i['previous_balance']) ?></td>
-                    <td><?= View::money($i['current_amount']) ?></td>
-                    <td class="text-bold"><?= View::money($i['total_due']) ?></td>
-                    <td class="text-success"><?= View::money($i['amount_paid']) ?></td>
+                    <td class="hide-mobile"><?= View::date($i['from_date']) ?> &ndash; <?= View::date($i['to_date']) ?></td>
+                    <td class="hide-mobile text-bold"><?= View::money($i['total_due']) ?></td>
+                    <td class="hide-mobile text-success"><?= View::money($i['amount_paid']) ?></td>
                     <td class="<?= (float) $i['balance_due'] > 0 ? 'text-danger text-bold' : 'text-muted' ?>">
                         <?= View::money($i['balance_due']) ?>
                     </td>
-                    <td>
-                        <?php if (!empty($i['payment_method'])): ?>
-                            <?= View::e(str_replace('_', ' ', ucfirst((string) $i['payment_method']))) ?><br>
-                            <span class="text-muted" style="font-size:12px;"><?= View::date($i['payment_date']) ?></span>
-                        <?php else: ?>
-                            <span class="text-muted">—</span>
-                        <?php endif; ?>
-                    </td>
-                    <td>
-                        <a href="<?= base_path('/settlements/' . (int) $i['invoice_no'] . '/download') ?>" class="btn btn-sm">PDF</a>
-                        <a href="<?= base_path('/payments/' . (int) $i['invoice_no'] . '/history') ?>" class="btn btn-sm" style="background:#6c757d;">History</a>
-                        <?php if ($isStaff && (float) $i['balance_due'] > 0): ?>
-                            <a href="<?= base_path('/payments/create?invoice_no=' . (int) $i['invoice_no']) ?>" class="btn btn-sm btn-success">Pay</a>
-                        <?php endif; ?>
+                    <td style="text-align:right;">
+                        <div class="action-btn-group">
+                            <a href="<?= base_path('/settlements/' . (int) $i['invoice_no'] . '/view') ?>" class="btn-action btn-action-view" title="View Statement Details">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                                <span>View</span>
+                            </a>
+                            <a href="<?= base_path('/settlements/' . (int) $i['invoice_no'] . '/download') ?>" class="btn-action" title="Download PDF" style="color:#2563eb;">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                                <span>PDF</span>
+                            </a>
+                            <?php if ($isStaff && (float) $i['balance_due'] > 0): ?>
+                                <a href="<?= base_path('/payments/create?invoice_no=' . (int) $i['invoice_no']) ?>" class="btn-action" title="Record Payment" style="color:#16a34a;">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
+                                    <span>Pay</span>
+                                </a>
+                            <?php endif; ?>
+                        </div>
                     </td>
                 </tr>
                 <?php endforeach; ?>
             </tbody>
         </table>
         </div>
-    <?php endif; ?>
-</div>
+
+        <?php if (!empty($totalPages) && $totalPages > 1): ?>
+        <div class="pagination-bar">
+            <span class="pagination-info">Page <?= (int) $page ?> of <?= (int) $totalPages ?> (<?= (int) $totalRecords ?> total settlements)</span>
+            <div class="pagination-controls">
+                <?php $queryParams = $_GET; ?>
+                <?php if ($page > 1): ?>
+                    <a href="?<?= http_build_query(array_merge($queryParams, ['page' => $page - 1])) ?>" class="btn-page">&lt; Prev</a>
+                <?php else: ?>
+                    <span class="btn-page disabled">&lt; Prev</span>
+                <?php endif; ?>
+
+                <span class="btn-page active"><?= (int) $page ?></span>
+
+                <?php if ($page < $totalPages): ?>
+                    <a href="?<?= http_build_query(array_merge($queryParams, ['page' => $page + 1])) ?>" class="btn-page">Next &gt;</a>
+                <?php else: ?>
+                    <span class="btn-page disabled">Next &gt;</span>
+                <?php endif; ?>
+            </div>
+        </div>
+        <?php endif; ?>
+
+<?php endif; ?>

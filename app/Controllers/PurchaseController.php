@@ -36,13 +36,38 @@ class PurchaseController extends BaseController
 
         $whereSql = $where ? ('WHERE ' . implode(' AND ', $where)) : '';
 
+        $page = max(1, (int) ($this->get('page') ?? 1));
+        $perPage = 10;
+
+        $countRow = $db->fetchOne(
+            "SELECT COUNT(DISTINCT p.id) AS total
+             FROM purchases p
+             {$whereSql}",
+            $params
+        );
+        $totalRecords = (int) ($countRow['total'] ?? 0);
+        $totalPages = max(1, (int) ceil($totalRecords / $perPage));
+        if ($page > $totalPages) {
+            $page = $totalPages;
+        }
+        $offset = ($page - 1) * $perPage;
+
         $purchases = $db->query(
-            "SELECT p.*, u.name AS customer_name, pr.name AS product_name, pr.unit
+            "SELECT p.*, u.name AS customer_name,
+                    COUNT(pi.id) AS total_items,
+                    COALESCE(SUM(pi.quantity), 0) AS total_quantity,
+                    GROUP_CONCAT(
+                        CONCAT(pr.name, ' (', TRIM(TRAILING '.' FROM TRIM(TRAILING '0' FROM ROUND(pi.quantity, 2))), ' ', CASE WHEN pr.unit = 'piece' THEN 'pcs' ELSE pr.unit END, ')')
+                        ORDER BY pi.id SEPARATOR ', '
+                    ) AS items_summary
              FROM purchases p
              JOIN users u ON u.id = p.customer_id
-             JOIN products pr ON pr.id = p.product_id
+             LEFT JOIN purchase_items pi ON pi.purchase_id = p.id
+             LEFT JOIN products pr ON pr.id = pi.product_id
              {$whereSql}
-             ORDER BY p.purchase_date DESC, p.purchase_time DESC, p.id DESC",
+             GROUP BY p.id
+             ORDER BY p.purchase_date DESC, p.purchase_time DESC, p.id DESC
+             LIMIT {$perPage} OFFSET {$offset}",
             $params
         );
 
@@ -56,6 +81,58 @@ class PurchaseController extends BaseController
             'customers' => $customers,
             'selectedCustomerId' => $selectedCustomerId,
             'isStaff' => $isStaff,
+            'isAdmin' => Auth::isAdmin(),
+            'page' => $page,
+            'totalPages' => $totalPages,
+            'totalRecords' => $totalRecords,
+        ]);
+    }
+
+    /**
+     * Show detailed purchase order view.
+     */
+    public function show(int $id): void
+    {
+        $db = Database::getInstance();
+        $isStaff = Auth::isStaff();
+
+        $purchase = $db->fetchOne(
+            "SELECT p.*, u.name AS customer_name, u.phone AS customer_phone,
+                    cb.name AS created_by_name
+             FROM purchases p
+             JOIN users u ON u.id = p.customer_id
+             LEFT JOIN users cb ON cb.id = p.created_by
+             WHERE p.id = ?",
+            [$id]
+        );
+
+        if (!$purchase) {
+            View::flash('error', 'Purchase not found.');
+            $this->redirect('/purchases');
+            return;
+        }
+
+        if (!$isStaff && (int) $purchase['customer_id'] !== (int) Auth::id()) {
+            View::flash('error', 'Access denied.');
+            $this->redirect('/purchases');
+            return;
+        }
+
+        $items = $db->query(
+            "SELECT pi.*, pr.name AS product_name, pr.unit, pr.short_name
+             FROM purchase_items pi
+             JOIN products pr ON pr.id = pi.product_id
+             WHERE pi.purchase_id = ?
+             ORDER BY pi.id ASC",
+            [$id]
+        );
+
+        $this->view('purchases/show', [
+            'title' => 'Purchase #' . $id,
+            'purchase' => $purchase,
+            'items' => $items,
+            'isStaff' => $isStaff,
+            'isAdmin' => Auth::isAdmin(),
         ]);
     }
 
@@ -164,6 +241,19 @@ class PurchaseController extends BaseController
         try {
             $db->beginTransaction();
 
+            // 1. Insert master purchase header
+            $purchaseId = $db->insert(
+                'INSERT INTO purchases (customer_id, purchase_date, purchase_time, created_by)
+                 VALUES (?, ?, ?, ?)',
+                [
+                    $data['customer_id'],
+                    $data['purchase_date'],
+                    $data['purchase_time'],
+                    Auth::id(),
+                ]
+            );
+
+            // 2. Insert detail line items
             foreach ($items as $item) {
                 $product = $db->fetchOne(
                     "SELECT id FROM products WHERE id = ? AND status = 'active'",
@@ -175,15 +265,12 @@ class PurchaseController extends BaseController
                 }
 
                 $db->insert(
-                    'INSERT INTO purchases (customer_id, product_id, quantity, purchase_date, purchase_time, created_by)
-                     VALUES (?, ?, ?, ?, ?, ?)',
+                    'INSERT INTO purchase_items (purchase_id, product_id, quantity)
+                     VALUES (?, ?, ?)',
                     [
-                        $data['customer_id'],
+                        $purchaseId,
                         $item['product_id'],
                         $item['quantity'],
-                        $data['purchase_date'],
-                        $data['purchase_time'],
-                        Auth::id(),
                     ]
                 );
             }
@@ -194,12 +281,12 @@ class PurchaseController extends BaseController
                 $db->rollBack();
             }
 
-            View::flash('error', $e->getMessage() ?: 'Unable to save purchase cart.');
+            View::flash('error', $e->getMessage() ?: 'Unable to save purchase.');
             $this->redirect('/purchases/create');
             return;
         }
 
-        View::flash('success', count($items) . ' purchase item(s) logged successfully.');
+        View::flash('success', 'Purchase #' . $purchaseId . ' with ' . count($items) . ' item(s) logged successfully.');
         $this->redirect('/purchases');
     }
 
@@ -301,16 +388,27 @@ class PurchaseController extends BaseController
             return;
         }
 
+        $items = $db->query(
+            'SELECT pi.*, pr.name AS product_name, pr.unit, pr.short_name
+             FROM purchase_items pi
+             JOIN products pr ON pr.id = pi.product_id
+             WHERE pi.purchase_id = ?
+             ORDER BY pi.id ASC',
+            [$id]
+        );
+
         $customers = $db->query(
             "SELECT id, name FROM users WHERE role = 'customer' AND status = 'active' ORDER BY name"
         );
-        $products = $db->query("SELECT * FROM products WHERE status = 'active' ORDER BY name");
+        $products = $db->query("SELECT * FROM products WHERE status = 'active' ORDER BY created_at ASC, id ASC");
 
         $this->view('purchases/edit', [
-            'title' => 'Edit Purchase',
+            'title' => 'Edit Purchase #' . $id,
             'purchase' => $purchase,
+            'items' => $items,
             'customers' => $customers,
             'products' => $products,
+            'isStaff' => Auth::isStaff(),
         ]);
     }
 
@@ -338,17 +436,13 @@ class PurchaseController extends BaseController
 
         $data = [
             'customer_id' => $this->post('customer_id'),
-            'product_id' => $this->post('product_id'),
-            'quantity' => $this->post('quantity'),
             'purchase_date' => $this->post('purchase_date'),
             'purchase_time' => $this->post('purchase_time'),
         ];
 
         $validator = new Validator();
         $valid = $validator->validate($data, [
-            'customer_id' => 'required|numeric',
-            'product_id' => 'required|numeric',
-            'quantity' => 'required|numeric|min:0.01',
+            'customer_id' => 'required|numeric|min:1',
             'purchase_date' => 'required|date',
             'purchase_time' => 'required|time',
         ]);
@@ -358,6 +452,23 @@ class PurchaseController extends BaseController
             $this->redirect('/purchases/' . $id . '/edit');
             return;
         }
+
+        $items = $this->cartItemsFromRequest($this->post('items', []));
+
+        if ($items === []) {
+            View::flash('error', 'Add at least one product to the purchase.');
+            $this->redirect('/purchases/' . $id . '/edit');
+            return;
+        }
+
+        $itemError = $this->validateCartItems($items);
+        if ($itemError !== null) {
+            View::flash('error', $itemError);
+            $this->redirect('/purchases/' . $id . '/edit');
+            return;
+        }
+
+        $items = $this->normalizeCartItems($items);
 
         if ($data['purchase_date'] > date('Y-m-d')) {
             View::flash('error', 'Purchase date cannot be in the future.');
@@ -369,29 +480,62 @@ class PurchaseController extends BaseController
             $data['purchase_time'] .= ':00';
         }
 
-        $db->execute(
-            'UPDATE purchases SET customer_id = ?, product_id = ?, quantity = ?, purchase_date = ?, purchase_time = ?, updated_by = ? WHERE id = ? AND invoice_no IS NULL',
-            [
-                $data['customer_id'],
-                $data['product_id'],
-                $data['quantity'],
-                $data['purchase_date'],
-                $data['purchase_time'],
-                Auth::id(),
-                $id,
-            ]
-        );
+        try {
+            $db->beginTransaction();
 
-        View::flash('success', 'Purchase updated successfully.');
+            // 1. Update purchase header
+            $db->execute(
+                'UPDATE purchases SET customer_id = ?, purchase_date = ?, purchase_time = ?, updated_by = ? WHERE id = ? AND invoice_no IS NULL',
+                [
+                    $data['customer_id'],
+                    $data['purchase_date'],
+                    $data['purchase_time'],
+                    Auth::id(),
+                    $id,
+                ]
+            );
+
+            // 2. Replace detail items
+            $db->execute('DELETE FROM purchase_items WHERE purchase_id = ?', [$id]);
+
+            foreach ($items as $item) {
+                $db->insert(
+                    'INSERT INTO purchase_items (purchase_id, product_id, quantity) VALUES (?, ?, ?)',
+                    [
+                        $id,
+                        $item['product_id'],
+                        $item['quantity'],
+                    ]
+                );
+            }
+
+            $db->commit();
+        } catch (Throwable $e) {
+            if ($db->getPdo()->inTransaction()) {
+                $db->rollBack();
+            }
+
+            View::flash('error', $e->getMessage() ?: 'Unable to update purchase.');
+            $this->redirect('/purchases/' . $id . '/edit');
+            return;
+        }
+
+        View::flash('success', 'Purchase #' . $id . ' updated successfully.');
         $this->redirect('/purchases');
     }
 
     /**
-     * Delete a purchase (staff only, unsettled only).
+     * Delete a purchase (admin only, unsettled only).
      */
     public function destroy(int $id): void
     {
         $this->csrfCheck();
+
+        if (!Auth::isAdmin()) {
+            View::flash('error', 'Only administrators have permission to delete purchases.');
+            $this->redirect('/purchases');
+            return;
+        }
 
         $db = Database::getInstance();
         $purchase = $db->fetchOne('SELECT * FROM purchases WHERE id = ?', [$id]);
@@ -408,9 +552,10 @@ class PurchaseController extends BaseController
             return;
         }
 
+        // Deleting from purchases cascades to purchase_items via FK ON DELETE CASCADE
         $db->execute('DELETE FROM purchases WHERE id = ? AND invoice_no IS NULL', [$id]);
 
-        View::flash('success', 'Purchase deleted successfully.');
+        View::flash('success', 'Purchase #' . $id . ' deleted successfully.');
         $this->redirect('/purchases');
     }
 }
