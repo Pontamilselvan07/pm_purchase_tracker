@@ -196,6 +196,19 @@ class DashboardController extends BaseController
             [$customerId]
         );
 
+        // Unsettled purchases stats for this customer
+        $unsettledStats = $db->fetchOne(
+            "SELECT COUNT(DISTINCT p.id) AS order_count,
+                    COALESCE(SUM(pi.quantity), 0) AS total_qty,
+                    COUNT(pi.id) AS total_items,
+                    COALESCE(SUM(pi.quantity * COALESCE(pr.default_rate, 0)), 0) AS approx_amount
+             FROM purchases p
+             LEFT JOIN purchase_items pi ON pi.purchase_id = p.id
+             LEFT JOIN products pr ON pr.id = pi.product_id
+             WHERE p.customer_id = ? AND p.invoice_no IS NULL",
+            [$customerId]
+        );
+
         // Recent 5 Settlements
         $myInvoices = $db->query(
             'SELECT * FROM invoices WHERE customer_id = ? ORDER BY invoice_no DESC LIMIT 5',
@@ -205,6 +218,9 @@ class DashboardController extends BaseController
         $this->view('dashboard/customer', [
             'title' => 'My Dashboard',
             'outstanding' => $outstanding,
+            'unsettledCount' => (int) ($unsettledStats['order_count'] ?? 0),
+            'unsettledApproxAmount' => (float) ($unsettledStats['approx_amount'] ?? 0.0),
+            'unsettledTotalQty' => (float) ($unsettledStats['total_qty'] ?? 0.0),
             'latestInvoice' => $latestInvoice,
             'recentPurchases' => $recentPurchases,
             'myInvoices' => $myInvoices,

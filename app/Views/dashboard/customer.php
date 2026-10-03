@@ -1,30 +1,75 @@
-<?php /** @var float $outstanding @var array|null $latestInvoice @var array $recentPurchases @var array $myInvoices */ ?>
+<?php /** @var float $outstanding @var int $unsettledCount @var float $unsettledApproxAmount @var float $unsettledTotalQty @var array|null $latestInvoice @var array $recentPurchases @var array $myInvoices */ ?>
 <?php use App\Core\View; ?>
 
-<h1>My Dashboard</h1>
+<h1>Dashboard</h1>
 
-<!-- Outstanding Balance Status Card -->
-<div class="card stat" style="border-left: 4px solid <?= $outstanding > 0 ? '#ef4444' : '#22c55e' ?>; text-align: left; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; padding: 18px 22px;">
-    <div>
-        <div class="label" style="font-size: 12px; margin-bottom: 2px;">My Outstanding Balance</div>
-        <div class="value <?= $outstanding > 0 ? 'text-danger' : 'text-success' ?>" style="font-size: 1.8rem; font-weight: 800;">
-            <?= View::money($outstanding) ?>
+<!-- Dual Financial Overview Cards -->
+<div class="grid-2" style="margin-bottom:20px;">
+    <!-- Invoiced Balance Card -->
+    <div class="card stat" style="border-left:4px solid <?= $outstanding > 0 ? '#ef4444' : '#22c55e' ?>; text-align:left; padding:18px 20px; margin-bottom:0; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div>
+            <div class="label" style="font-size:12px; margin-bottom:2px;">Invoiced Balance Due</div>
+            <div class="value <?= $outstanding > 0 ? 'text-danger' : 'text-success' ?>" style="font-size:1.6rem; font-weight:800;">
+                <?= View::money($outstanding) ?>
+            </div>
+            <div class="text-muted" style="font-size:12px; margin-top:2px;">From finalized billing statements</div>
+        </div>
+        <div>
+            <span class="badge <?= $outstanding > 0 ? 'badge-danger' : 'badge-success' ?>" style="font-size:12px; padding:5px 12px; font-weight:700;">
+                <?= $outstanding > 0 ? 'Invoice Due' : 'Invoices Paid' ?>
+            </span>
         </div>
     </div>
-    <div>
-        <span class="badge <?= $outstanding > 0 ? 'badge-danger' : 'badge-success' ?>" style="font-size: 13px; padding: 6px 14px; font-weight: 700;">
-            <?= $outstanding > 0 ? 'Payment Due' : 'All Clear / Paid in Full' ?>
-        </span>
+
+    <!-- Unsettled Purchases / Pending Orders Card -->
+    <div class="card stat" style="border-left:4px solid <?= $unsettledCount > 0 ? '#ea580c' : '#22c55e' ?>; text-align:left; padding:18px 20px; margin-bottom:0; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div>
+            <div class="label" style="font-size:12px; margin-bottom:2px;">Unsettled Purchases (Unbilled)</div>
+            <div class="value" style="font-size:1.6rem; font-weight:800; color:<?= $unsettledCount > 0 ? '#ea580c' : '#16a34a' ?>;">
+                <?= (int) $unsettledCount ?> <?= $unsettledCount === 1 ? 'Order' : 'Orders' ?>
+            </div>
+            <div class="text-muted" style="font-size:12px; margin-top:2px;">
+                <?php if ($unsettledCount > 0): ?>
+                    Approx. <strong><?= View::money($unsettledApproxAmount) ?></strong> (Est.)
+                <?php else: ?>
+                    All purchases settled
+                <?php endif; ?>
+            </div>
+        </div>
+        <div>
+            <?php if ($unsettledCount > 0): ?>
+                <a href="<?= base_path('/settlements/estimate') ?>" class="btn btn-sm" style="background:#2563eb; font-size:12px; padding:6px 12px;">
+                    🧮 View Estimate
+                </a>
+            <?php else: ?>
+                <span class="badge badge-success" style="font-size:12px; padding:5px 12px; font-weight:700;">
+                    ✓ Up to Date
+                </span>
+            <?php endif; ?>
+        </div>
     </div>
 </div>
+
+<?php if ($unsettledCount > 0 || $outstanding > 0): ?>
+<!-- Estimated Total Cash Preparation Notice -->
+<div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:12px 18px; margin-bottom:20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+    <div style="font-size:13.5px; color:#334155;">
+        <span>💵 <strong>Approx. Cash to Prepare for Settlement:</strong></span>
+        <span class="text-muted" style="font-size:12px; margin-left:6px;">(Invoiced <?= View::money($outstanding) ?> + Unsettled ≈ <?= View::money($unsettledApproxAmount) ?>)</span>
+    </div>
+    <div style="font-size:1.25rem; font-weight:800; color:#1e293b;">
+        ≈ <?= View::money($outstanding + $unsettledApproxAmount) ?>
+    </div>
+</div>
+<?php endif; ?>
 
 <!-- Recent Purchases Section -->
 <div style="display:flex; justify-content:space-between; align-items:center; margin-top:24px; margin-bottom:10px; flex-wrap:wrap; gap:10px;">
-    <h2 style="margin:0;">My Recent Purchases</h2>
-    <a href="<?= base_path('/purchases') ?>" class="btn btn-sm">View all purchases &rarr;</a>
+    <h2 style="margin:0;">Recent Purchases</h2>
+    <a href="<?= base_path('/purchases') ?>" class="btn btn-sm">View all &rarr;</a>
 </div>
 
-<?php if (count($recentPurchases) === 0): ?>
+<?php if (empty($recentPurchases)): ?>
     <div class="card">
         <p class="text-muted">No purchases logged yet.</p>
     </div>
@@ -77,11 +122,11 @@
 
 <!-- Recent Settlements Section -->
 <div style="display:flex; justify-content:space-between; align-items:center; margin-top:24px; margin-bottom:10px; flex-wrap:wrap; gap:10px;">
-    <h2 style="margin:0;">My Settlements</h2>
-    <a href="<?= base_path('/settlements') ?>" class="btn btn-sm">View all settlements &rarr;</a>
+    <h2 style="margin:0;">Settlements</h2>
+    <a href="<?= base_path('/settlements') ?>" class="btn btn-sm">View all &rarr;</a>
 </div>
 
-<?php if (count($myInvoices) === 0): ?>
+<?php if (empty($myInvoices)): ?>
     <div class="card">
         <p class="text-muted">No settlements generated yet.</p>
     </div>

@@ -20,6 +20,12 @@ class SettlementController extends BaseController
         $isStaff = Auth::isStaff();
 
         $selectedCustomerId = $this->get('customer_id');
+        $currentSort = strtolower((string) ($this->get('sort') ?? 'desc'));
+        if ($currentSort !== 'asc') {
+            $currentSort = 'desc';
+        }
+        $orderDir = ($currentSort === 'asc') ? 'ASC' : 'DESC';
+
         $params = [];
         $where = [];
 
@@ -54,7 +60,7 @@ class SettlementController extends BaseController
              FROM invoices i
              JOIN users u ON u.id = i.customer_id
              {$whereSql}
-             ORDER BY i.invoice_no DESC
+             ORDER BY i.created_at {$orderDir}, i.invoice_no {$orderDir}
              LIMIT {$perPage} OFFSET {$offset}",
             $params
         );
@@ -68,6 +74,7 @@ class SettlementController extends BaseController
             'invoices' => $invoices,
             'customers' => $customers,
             'selectedCustomerId' => $selectedCustomerId,
+            'currentSort' => $currentSort,
             'isStaff' => $isStaff,
             'page' => $page,
             'totalPages' => $totalPages,
@@ -137,10 +144,16 @@ class SettlementController extends BaseController
     }
 
     /**
-     * Create settlement form: pick customer + date range.
+     * Create settlement form: pick customer + date range (Staff only).
      */
     public function create(): void
     {
+        if (!Auth::isStaff()) {
+            View::flash('error', 'Only Managers and Admins can create settlements.');
+            $this->redirect('/settlements');
+            return;
+        }
+
         $db = Database::getInstance();
         $customers = $db->query(
             "SELECT id, name FROM users WHERE role = 'customer' AND status = 'active' ORDER BY name"
@@ -153,11 +166,16 @@ class SettlementController extends BaseController
     }
 
     /**
-     * Preview settlement: unsettled purchases grouped by product and by day,
-     * with rate entry inputs and previous-balance lookup.
+     * Preview settlement: unsettled purchases grouped by product and by day (Staff only).
      */
     public function preview(): void
     {
+        if (!Auth::isStaff()) {
+            View::flash('error', 'Only Managers and Admins can create settlements.');
+            $this->redirect('/settlements');
+            return;
+        }
+
         $this->csrfCheck();
 
         $result = $this->buildPreviewData(
@@ -176,11 +194,142 @@ class SettlementController extends BaseController
     }
 
     /**
+     * Customer unsettled calculation/estimate.
+     * Allows customers (or staff) to view an approximate estimate of all unbilled purchases
+     * with standard product rates and previous balance, so they can prepare payment.
+     * Strictly read-only; no invoice creation is permitted.
+     */
+    public function estimate(): void
+    {
+        $db = Database::getInstance();
+        $isStaff = Auth::isStaff();
+
+        if ($isStaff) {
+            $customerId = (int) ($this->get('customer_id') ?? 0);
+            if ($customerId <= 0) {
+                View::flash('error', 'Please select a customer to view estimate.');
+                $this->redirect('/settlements');
+                return;
+            }
+        } else {
+            $customerId = (int) Auth::id();
+        }
+
+        $customer = $db->fetchOne('SELECT * FROM users WHERE id = ?', [$customerId]);
+        if (!$customer) {
+            View::flash('error', 'Customer not found.');
+            $this->redirect('/settlements');
+            return;
+        }
+
+        // Fetch ALL unsettled purchases for this customer
+        $from = $this->get('from_date');
+        $to = $this->get('to_date');
+
+        $where = ['p.customer_id = ?', 'p.invoice_no IS NULL'];
+        $params = [$customerId];
+
+        if (!empty($from) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $from)) {
+            $where[] = 'p.purchase_date >= ?';
+            $params[] = (string) $from;
+        }
+        if (!empty($to) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $to)) {
+            $where[] = 'p.purchase_date <= ?';
+            $params[] = (string) $to;
+        }
+
+        $whereSql = implode(' AND ', $where);
+
+        $purchases = $db->query(
+            "SELECT p.id, p.purchase_date, p.purchase_time,
+                    pi.product_id, pi.quantity,
+                    pr.name AS product_name, pr.unit, pr.default_rate, pr.short_name
+             FROM purchases p
+             JOIN purchase_items pi ON pi.purchase_id = p.id
+             JOIN products pr ON pr.id = pi.product_id
+             WHERE {$whereSql}
+             ORDER BY p.purchase_date ASC, p.purchase_time ASC, p.id ASC",
+            $params
+        );
+
+        $previousBalance = $this->lookupPreviousBalance($db, $customerId);
+
+        // Group purchases by product and by day
+        $products = [];
+        $days = [];
+        $totalEstimatedAmount = 0.0;
+        $totalEstimatedQuantity = 0.0;
+
+        foreach ($purchases as $p) {
+            $prodId = (int) $p['product_id'];
+            $qty = (float) $p['quantity'];
+            $rate = (float) ($p['default_rate'] ?? 0.0);
+            $amount = round($qty * $rate, 2);
+
+            if (!isset($products[$prodId])) {
+                $products[$prodId] = [
+                    'id' => $prodId,
+                    'name' => $p['product_name'],
+                    'unit' => $p['unit'],
+                    'short_name' => $p['short_name'],
+                    'default_rate' => $rate,
+                    'qty' => 0.0,
+                    'estimated_amount' => 0.0,
+                ];
+            }
+            $products[$prodId]['qty'] += $qty;
+            $products[$prodId]['estimated_amount'] += $amount;
+            $totalEstimatedAmount += $amount;
+            $totalEstimatedQuantity += $qty;
+
+            $orderId = (int) $p['id'];
+            if (!isset($orders[$orderId])) {
+                $orders[$orderId] = [
+                    'id' => $orderId,
+                    'date' => $p['purchase_date'],
+                    'time' => $p['purchase_time'],
+                    'items' => [],
+                    'order_total' => 0.0,
+                ];
+            }
+            $orders[$orderId]['items'][] = [
+                'product_name' => $p['product_name'],
+                'unit' => $p['unit'],
+                'qty' => $qty,
+                'rate' => $rate,
+                'amount' => $amount,
+            ];
+            $orders[$orderId]['order_total'] += $amount;
+        }
+
+        $totalEstimatedPayable = round($previousBalance + $totalEstimatedAmount, 2);
+
+        $this->view('settlements/estimate', [
+            'title' => 'Purchase Estimate',
+            'customer' => $customer,
+            'purchases' => $purchases,
+            'products' => array_values($products),
+            'orders' => array_values($orders),
+            'previousBalance' => $previousBalance,
+            'totalEstimatedAmount' => $totalEstimatedAmount,
+            'totalEstimatedPayable' => $totalEstimatedPayable,
+            'totalEstimatedQuantity' => $totalEstimatedQuantity,
+            'isStaff' => $isStaff,
+        ]);
+    }
+
+    /**
      * Confirm settlement: validate rates, compute totals, run the atomic
-     * DB transaction + staged-PDF sequence, then move the PDF into place.
+     * DB transaction + staged-PDF sequence, then move the PDF into place (Staff only).
      */
     public function confirm(): void
     {
+        if (!Auth::isStaff()) {
+            View::flash('error', 'Only Managers and Admins can create and confirm settlements.');
+            $this->redirect('/settlements');
+            return;
+        }
+
         $this->csrfCheck();
         $db = Database::getInstance();
 
@@ -607,6 +756,7 @@ class SettlementController extends BaseController
             $days[$date]['rows'][] = [
                 'product_id' => $pid,
                 'product' => $p['product_name'],
+                'unit' => $p['unit'],
                 'qty' => (float) $p['quantity'],
             ];
         }
