@@ -254,8 +254,9 @@ class SettlementController extends BaseController
 
         $previousBalance = $this->lookupPreviousBalance($db, $customerId);
 
-        // Group purchases by product and by day
+        // Group purchases by product and by order
         $products = [];
+        $orders = [];
         $days = [];
         $totalEstimatedAmount = 0.0;
         $totalEstimatedQuantity = 0.0;
