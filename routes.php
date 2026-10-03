@@ -47,6 +47,7 @@ $router->post('/purchases/{id}/delete', 'PurchaseController@destroy', ['AdminMid
 
 // ---------- Settlements / Invoices ----------
 $router->get('/settlements', 'SettlementController@history', ['AuthMiddleware']);
+$router->get('/settlements/estimate', 'SettlementController@estimate', ['AuthMiddleware']);
 $router->get('/settlements/create', 'SettlementController@create', ['StaffMiddleware']);
 $router->post('/settlements/preview', 'SettlementController@preview', ['StaffMiddleware']);
 $router->post('/settlements/confirm', 'SettlementController@confirm', ['StaffMiddleware']);

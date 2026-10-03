@@ -355,6 +355,14 @@ tbody tr:hover {
     background: #f1f5f9;
 }
 
+tbody tr.total-row:last-child td:first-child {
+    border-bottom-left-radius: var(--radius-lg);
+}
+
+tbody tr.total-row:last-child td:last-child {
+    border-bottom-right-radius: var(--radius-lg);
+}
+
 /* --- Form Controls --- */
 .form-group {
     margin-bottom: 16px;
@@ -698,6 +706,10 @@ h2 {
     display: table-cell;
 }
 
+.hide-desktop {
+    display: none;
+}
+
 @media (max-width: 768px) {
     .container { padding: 12px; }
     .navbar { flex-wrap: wrap; padding: 10px 16px; }
@@ -723,6 +735,14 @@ h2 {
     .hide-mobile {
         display: none !important;
     }
+
+    .hide-desktop {
+        display: block !important;
+    }
+
+    td.hide-desktop, th.hide-desktop {
+        display: table-cell !important;
+    }
     
     .btn-action span {
         display: none; /* Icon only on mobile */
@@ -731,7 +751,7 @@ h2 {
         padding: 7px 10px;
     }
 
-    table { font-size: 13px; min-width: 0; }
+    table { font-size: 13px; min-width: 0; width: 100%; }
     th, td { padding: 10px 10px; }
     .card { padding: 16px; }
     .btn { padding: 10px 16px; font-size: 14px; }

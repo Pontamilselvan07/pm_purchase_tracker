@@ -22,6 +22,13 @@ class PurchaseController extends BaseController
         $isStaff = Auth::isStaff();
 
         $selectedCustomerId = $this->get('customer_id');
+        $selectedStatus = $this->get('status'); // 'unsettled', 'settled', or empty
+        $currentSort = strtolower((string) ($this->get('sort') ?? 'desc'));
+        if ($currentSort !== 'asc') {
+            $currentSort = 'desc';
+        }
+        $orderDir = ($currentSort === 'asc') ? 'ASC' : 'DESC';
+
         $params = [];
         $where = [];
 
@@ -32,6 +39,12 @@ class PurchaseController extends BaseController
         } elseif ($selectedCustomerId !== null && $selectedCustomerId !== '' && is_numeric($selectedCustomerId)) {
             $where[] = 'p.customer_id = ?';
             $params[] = (int) $selectedCustomerId;
+        }
+
+        if ($selectedStatus === 'unsettled') {
+            $where[] = 'p.invoice_no IS NULL';
+        } elseif ($selectedStatus === 'settled') {
+            $where[] = 'p.invoice_no IS NOT NULL';
         }
 
         $whereSql = $where ? ('WHERE ' . implode(' AND ', $where)) : '';
@@ -66,7 +79,7 @@ class PurchaseController extends BaseController
              LEFT JOIN products pr ON pr.id = pi.product_id
              {$whereSql}
              GROUP BY p.id
-             ORDER BY p.purchase_date DESC, p.purchase_time DESC, p.id DESC
+             ORDER BY p.purchase_date {$orderDir}, p.purchase_time {$orderDir}, p.id {$orderDir}
              LIMIT {$perPage} OFFSET {$offset}",
             $params
         );
@@ -80,6 +93,8 @@ class PurchaseController extends BaseController
             'purchases' => $purchases,
             'customers' => $customers,
             'selectedCustomerId' => $selectedCustomerId,
+            'selectedStatus' => $selectedStatus,
+            'currentSort' => $currentSort,
             'isStaff' => $isStaff,
             'isAdmin' => Auth::isAdmin(),
             'page' => $page,

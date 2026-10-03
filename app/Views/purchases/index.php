@@ -7,7 +7,7 @@
 </div>
 
 <div class="card" style="margin-bottom:16px; padding:14px 18px;">
-    <form method="get" action="<?= base_path('/purchases') ?>" style="display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap;">
+    <form method="get" action="<?= base_path('/purchases') ?>" class="filter-form" style="display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap;">
         <?php if ($isStaff): ?>
             <div class="form-group" style="margin-bottom:0; flex:1; min-width:180px; max-width:280px;">
                 <label for="customer_id">Customer</label>
@@ -45,14 +45,22 @@
         <p class="text-muted">No purchases found.</p>
     </div>
 <?php else: ?>
+    <?php
+    $sortToggle = ($currentSort === 'asc') ? 'desc' : 'asc';
+    $sortParams = array_merge($_GET, ['sort' => $sortToggle, 'page' => 1]);
+    ?>
     <div class="table-wrapper">
     <table>
             <thead>
                 <tr>
                     <?php if ($isStaff): ?><th>Customer</th><?php endif; ?>
-                    <th>Date</th>
-                    <th class="hide-mobile">Time</th>
-                    <th>Items</th>
+                    <th>
+                        <a href="?<?= http_build_query($sortParams) ?>" style="color:inherit; text-decoration:none; display:inline-flex; align-items:center; gap:4px;" title="Sort by Date (Currently <?= strtoupper($currentSort) ?>)">
+                            Date <span style="font-size:11px; color:#2563eb;"><?= $currentSort === 'asc' ? '▲' : '▼' ?></span>
+                        </a>
+                    </th>
+                    <th>Time</th>
+                    <th class="hide-mobile">Items</th>
                     <th>Status</th>
                     <th style="text-align:right;">Actions</th>
                 </tr>
@@ -69,8 +77,8 @@
                             <strong><?= View::date($p['purchase_date']) ?></strong>
                             <span class="text-muted hide-mobile" style="font-size:12px;">(<?= View::dayName($p['purchase_date']) ?>)</span>
                         </td>
-                        <td class="hide-mobile"><?= View::time($p['purchase_time']) ?></td>
-                        <td>
+                        <td><?= View::time($p['purchase_time']) ?></td>
+                        <td class="hide-mobile">
                             <span class="badge badge-primary">
                                 <?= (int) $p['total_items'] ?> <?= (int) $p['total_items'] === 1 ? 'item' : 'items' ?>
                             </span>

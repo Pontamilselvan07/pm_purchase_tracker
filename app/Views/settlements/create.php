@@ -1,3 +1,6 @@
+<?php /** @var array $customers */ ?>
+<?php use App\Core\View; ?>
+
 <div class="card" style="max-width:560px;">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; flex-wrap:wrap; gap:10px;">
         <h1 style="margin:0; font-size:1.4rem;">New Settlement</h1>

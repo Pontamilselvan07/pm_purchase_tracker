@@ -1,7 +1,13 @@
 <?php /** @var array $invoice @var array $payments @var bool $isStaff */ ?>
 <?php use App\Core\View; ?>
 
-<h1>Payment History — Invoice #<?= (int) $invoice['invoice_no'] ?></h1>
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:10px;">
+    <div style="display:flex; align-items:center; gap:10px;">
+        <a href="<?= base_path('/settlements') ?>" class="btn-action" data-back style="border:1px solid #cbd5e1; border-radius:6px; padding:6px 12px; display:inline-flex; align-items:center;">&larr; Back</a>
+        <h1 style="margin:0; font-size:1.4rem;">Payment History</h1>
+    </div>
+    <span class="badge badge-primary" style="font-size:13px; padding:6px 12px;">Invoice #<?= (int) $invoice['invoice_no'] ?></span>
+</div>
 
 <p class="text-muted">
     Customer: <strong><?= View::e($invoice['customer_name']) ?></strong> |
@@ -59,7 +65,7 @@
 </div>
 
 <p>
-    <a href="<?= base_path('/settlements') ?>" class="btn">Back to Settlements</a>
+    <a href="<?= base_path('/settlements') ?>" class="btn" data-back>Back to Settlements</a>
     <?php if ($isStaff && (float) $invoice['balance_due'] > 0): ?>
         <a href="<?= base_path('/payments/create?invoice_no=' . (int) $invoice['invoice_no']) ?>" class="btn btn-success">Record Another Payment</a>
     <?php endif; ?>

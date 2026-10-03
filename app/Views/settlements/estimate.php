@@ -78,7 +78,7 @@ $endDate = !empty($orders) ? $orders[count($orders) - 1]['date'] : null;
         </div>
     </div>
 
-    <?php if (empty($orders)): ?>
+    <?php if (empty($orders) && empty($purchases)): ?>
         <div class="card" style="text-align:center; padding:32px;">
             <p class="text-muted" style="font-size:15px;">✓ You currently have no unsettled purchases. Everything is settled!</p>
             <?php if ($previousBalance > 0): ?>
