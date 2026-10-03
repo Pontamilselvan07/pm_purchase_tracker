@@ -2,227 +2,423 @@
     'use strict';
 
     var form = document.getElementById('purchase-cart-form');
-    if (!form) return;
+    if (!form) {
+        return;
+    }
 
-    var perPage = 5, page = 1, cartPerPage = 10, cartPage = 1, cart = {};
-    var cards = Array.prototype.slice.call(document.querySelectorAll('.product-card'));
+    var productsPerPage = 5;
+    var currentPage = 1;
+
+    // Elements
     var detailsStep = document.getElementById('purchase-details-step');
     var productStep = document.getElementById('product-step');
     var cartStep = document.getElementById('cart-step');
+    var productCards = Array.prototype.slice.call(document.querySelectorAll('.product-card'));
+    var paginationContainer = document.getElementById('product-pagination');
     var prevBtn = document.getElementById('pagination-prev');
     var nextBtn = document.getElementById('pagination-next');
-    var pageStatus = document.getElementById('pagination-status');
-    var cartPagination = document.getElementById('cart-pagination');
-    var cartPrevBtn = document.getElementById('cart-pagination-prev');
-    var cartNextBtn = document.getElementById('cart-pagination-next');
-    var cartPageStatus = document.getElementById('cart-pagination-status');
+    var statusText = document.getElementById('pagination-status');
+
     var goToCartBtn = document.getElementById('go-to-cart');
-    var backBtn = document.getElementById('back-to-products');
+    var backToProductsBtn = document.getElementById('back-to-products');
+
     var cartTable = document.getElementById('cart-table');
-    var cartItems = document.getElementById('cart-items');
+    var cartItemsBody = document.getElementById('cart-items');
     var cartInputs = document.getElementById('cart-inputs');
-    var cartEmpty = document.getElementById('cart-empty');
-    var submitBtn = document.getElementById('create-purchase');
+    var emptyCartNotice = document.getElementById('cart-empty');
+    var createPurchaseBtn = document.getElementById('create-purchase');
+
     var cartDate = document.getElementById('cart-date');
     var cartTime = document.getElementById('cart-time');
-    var bottomItems = document.getElementById('cart-total-items-badge');
-    var bottomQty = document.getElementById('cart-bottom-total-qty');
-    var dateIn = document.getElementById('purchase_date');
-    var timeIn = document.getElementById('purchase_time');
+    var cartTotalItemsBadge = document.getElementById('cart-total-items-badge');
+    var cartBottomTotalQty = document.getElementById('cart-bottom-total-qty');
 
-    function validQty(v) { var n = parseFloat(v); return !isNaN(n) && n > 0; }
-    function fmtQty(v) { var n = parseFloat(v); return isNaN(n) ? '' : String(Math.round(n * 100) / 100); }
+    var dateInput = document.getElementById('purchase_date');
+    var timeInput = document.getElementById('purchase_time');
 
-    function collectCart() {
+    var cart = {};
+
+    var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+    function quantityIsValid(value) {
+        var quantity = parseFloat(value);
+        return !Number.isNaN(quantity) && quantity > 0;
+    }
+
+    function formatQuantity(value) {
+        var quantity = parseFloat(value);
+        if (Number.isNaN(quantity)) {
+            return '';
+        }
+        return String(Math.round(quantity * 100) / 100);
+    }
+
+    function formatDatePretty(value) {
+        if (!value) {
+            return '-';
+        }
+        var parts = String(value).split('-');
+        if (parts.length !== 3) {
+            return value;
+        }
+        var day = parseInt(parts[2], 10);
+        var monthIdx = parseInt(parts[1], 10) - 1;
+        var year = parts[0];
+        var monthName = months[monthIdx] || parts[1];
+        var padDay = day < 10 ? '0' + day : String(day);
+        return padDay + ' ' + monthName + ' ' + year;
+    }
+
+    function formatTimePretty(value) {
+        if (!value) {
+            return '-';
+        }
+        var parts = String(value).split(':');
+        var hours = parseInt(parts[0], 10);
+        var minutes = parts[1] || '00';
+        if (Number.isNaN(hours)) {
+            return value;
+        }
+        var period = hours >= 12 ? 'PM' : 'AM';
+        var displayHour = hours % 12;
+        displayHour = displayHour === 0 ? 12 : displayHour;
+        var padHour = displayHour < 10 ? '0' + displayHour : String(displayHour);
+        return padHour + ':' + minutes + ' ' + period;
+    }
+
+    function collectCartFromInputs() {
         cart = {};
-        cards.forEach(function (c) {
-            var qty = c.querySelector('.p-qty').value;
-            if (validQty(qty)) {
-                var id = c.dataset.id;
-                cart[id] = { id: id, name: c.dataset.name, unit: c.dataset.unit, qty: fmtQty(qty) };
+        productCards.forEach(function (card) {
+            var input = card.querySelector('.p-qty');
+            var productId = card.getAttribute('data-id');
+            if (input && quantityIsValid(input.value)) {
+                cart[productId] = {
+                    id: productId,
+                    name: card.getAttribute('data-name') || '',
+                    shortName: card.getAttribute('data-short-name') || (card.getAttribute('data-name') || '').substring(0, 2),
+                    quantity: formatQuantity(input.value),
+                    unit: card.getAttribute('data-unit') || 'kg',
+                    avatarColor: card.getAttribute('data-color') || '1'
+                };
             }
         });
     }
 
-    function syncCardInput(id, val) {
-        var c = document.querySelector('.product-card[data-id="' + id + '"]');
-        if (c) {
-            var inEl = c.querySelector('.p-qty');
-            if (inEl) inEl.value = val || '';
+    function syncInputFromCart(productId, quantity) {
+        var card = document.querySelector('.product-card[data-id="' + productId + '"]');
+        if (card) {
+            var input = card.querySelector('.p-qty');
+            if (input) {
+                input.value = quantity || '';
+            }
         }
     }
 
-    function updateTotals() {
-        var totals = {}, count = 0;
-        Object.keys(cart).forEach(function (id) {
-            var item = cart[id], q = parseFloat(item.qty);
-            if (q > 0) {
-                count++;
-                totals[item.unit] = (totals[item.unit] || 0) + q;
-            }
-        });
-        var str = Object.keys(totals).map(function (u) { return fmtQty(totals[u]) + ' ' + u; }).join(' | ') || '0 kg';
-        if (bottomQty) bottomQty.textContent = str;
-        if (bottomItems) bottomItems.textContent = count + (count === 1 ? ' Product' : ' Products');
-    }
-
-    function renderCartInputs() {
+    function renderHiddenInputs() {
+        if (!cartInputs) return;
         cartInputs.innerHTML = '';
-        Object.keys(cart).forEach(function (id, idx) {
-            cartInputs.innerHTML += '<input type="hidden" name="items[' + idx + '][product_id]" value="' + id + '">' +
-                '<input type="hidden" name="items[' + idx + '][quantity]" value="' + cart[id].qty + '">';
+        var ids = Object.keys(cart);
+        ids.forEach(function (id, index) {
+            var productInput = document.createElement('input');
+            var quantityInput = document.createElement('input');
+
+            productInput.type = 'hidden';
+            productInput.name = 'items[' + index + '][product_id]';
+            productInput.value = id;
+
+            quantityInput.type = 'hidden';
+            quantityInput.name = 'items[' + index + '][quantity]';
+            quantityInput.value = cart[id].quantity;
+
+            cartInputs.appendChild(productInput);
+            cartInputs.appendChild(quantityInput);
         });
     }
 
-    function formatTime12(val) {
-        if (!val) return '-';
-        var parts = String(val).split(':');
-        var h = parseInt(parts[0], 10);
-        var m = parts[1] || '00';
-        if (isNaN(h)) return val;
-        var ampm = h >= 12 ? 'PM' : 'AM';
-        h = h % 12;
-        if (h === 0) h = 12;
-        var hStr = h < 10 ? '0' + h : String(h);
-        return hStr + ':' + m + ' ' + ampm;
+    function calculateTotals() {
+        var totals = {};
+        var totalItemCount = 0;
+        var ids = Object.keys(cart);
+
+        ids.forEach(function (id) {
+            var item = cart[id];
+            var qty = parseFloat(item.quantity);
+            if (!Number.isNaN(qty) && qty > 0) {
+                totalItemCount += 1;
+                if (!totals[item.unit]) {
+                    totals[item.unit] = 0;
+                }
+                totals[item.unit] += qty;
+            }
+        });
+
+        var formattedTotalStr = Object.keys(totals).map(function (unit) {
+            return formatQuantity(totals[unit]) + ' ' + unit;
+        }).join(' | ') || '0 kg';
+
+        return {
+            itemCount: totalItemCount,
+            totalsString: formattedTotalStr
+        };
     }
 
-    function renderCart() {
-        cartItems.innerHTML = '';
-        var ids = Object.keys(cart), has = ids.length > 0;
-        if (cartEmpty) cartEmpty.style.display = has ? 'none' : 'block';
-        if (cartTable) cartTable.style.display = has ? 'table' : 'none';
-        if (submitBtn) submitBtn.disabled = !has;
-        if (cartDate && dateIn) cartDate.textContent = dateIn.value;
-        if (cartTime && timeIn) cartTime.textContent = formatTime12(timeIn.value);
+    function updateTotalsDisplay() {
+        var totalsData = calculateTotals();
 
-        var totalCartPages = Math.max(1, Math.ceil(ids.length / cartPerPage));
-        cartPage = Math.max(1, Math.min(cartPage, totalCartPages));
+        if (cartBottomTotalQty) {
+            cartBottomTotalQty.textContent = totalsData.totalsString;
+        }
+        if (cartTotalItemsBadge) {
+            cartTotalItemsBadge.textContent = totalsData.itemCount + (totalsData.itemCount === 1 ? ' Product' : ' Products');
+        }
+    }
 
-        if (cartPagination) {
-            cartPagination.style.display = ids.length > cartPerPage ? 'flex' : 'none';
-            if (cartPageStatus) cartPageStatus.textContent = cartPage;
-            if (cartPrevBtn) cartPrevBtn.disabled = cartPage <= 1;
-            if (cartNextBtn) cartNextBtn.disabled = cartPage >= totalCartPages;
+    function renderCartTable() {
+        if (!cartItemsBody) return;
+        cartItemsBody.innerHTML = '';
+        var ids = Object.keys(cart);
+        var hasItems = ids.length > 0;
+
+        if (emptyCartNotice) {
+            emptyCartNotice.style.display = hasItems ? 'none' : 'block';
+        }
+        if (cartTable) {
+            cartTable.style.display = hasItems ? 'table' : 'none';
+        }
+        if (createPurchaseBtn) {
+            createPurchaseBtn.disabled = !hasItems;
         }
 
-        var start = (cartPage - 1) * cartPerPage;
-        var pagedIds = ids.slice(start, start + cartPerPage);
+        if (cartDate && dateInput) {
+            cartDate.textContent = formatDatePretty(dateInput.value);
+        }
+        if (cartTime && timeInput) {
+            cartTime.textContent = formatTimePretty(timeInput.value);
+        }
 
-        pagedIds.forEach(function (id) {
+        ids.forEach(function (id) {
             var item = cart[id];
-            var tr = document.createElement('tr');
-            tr.innerHTML = '<td><span class="cart-pname">' + item.name + '</span> <span style="color:#64748b; font-size:12px;">(' + item.unit + ')</span></td>' +
-                '<td><div class="cart-stepper">' +
-                '<button type="button" class="stepper-btn s-min" aria-label="Decrease">&minus;</button>' +
-                '<input type="number" step="any" min="0.01" class="stepper-input" value="' + item.qty + '">' +
-                '<button type="button" class="stepper-btn s-plus" aria-label="Increase">&plus;</button>' +
-                '</div></td>' +
-                '<td><button type="button" class="btn-remove" aria-label="Remove item">&times;</button></td>';
+            var row = document.createElement('tr');
 
-            var qIn = tr.querySelector('.stepper-input');
-            tr.querySelector('.s-min').onclick = function () {
-                var current = parseFloat(qIn.value) || 0;
-                var v = Math.max(1, Math.round((current - 1) * 100) / 100);
-                qIn.value = v; item.qty = String(v); syncCardInput(id, v); updateTotals(); renderCartInputs();
-            };
-            tr.querySelector('.s-plus').onclick = function () {
-                var current = parseFloat(qIn.value) || 0;
-                var v = Math.round((current + 1) * 100) / 100;
-                qIn.value = v; item.qty = String(v); syncCardInput(id, v); updateTotals(); renderCartInputs();
-            };
-            qIn.oninput = function () {
-                if (validQty(qIn.value)) {
-                    item.qty = qIn.value; syncCardInput(id, qIn.value); updateTotals(); renderCartInputs();
-                    submitBtn.disabled = false;
+            // Product column
+            var productCell = document.createElement('td');
+            var flexDiv = document.createElement('div');
+            flexDiv.style.display = 'flex';
+            flexDiv.style.alignItems = 'center';
+            flexDiv.style.gap = '8px';
+
+            var avatarSpan = document.createElement('span');
+            avatarSpan.className = 'product-avatar c-' + item.avatarColor;
+            avatarSpan.style.width = '30px';
+            avatarSpan.style.height = '30px';
+            avatarSpan.style.fontSize = '12px';
+            avatarSpan.textContent = item.shortName;
+
+            var nameWrap = document.createElement('div');
+            var nameStrong = document.createElement('strong');
+            nameStrong.className = 'cart-pname';
+            nameStrong.textContent = item.name;
+
+            nameWrap.appendChild(nameStrong);
+            flexDiv.appendChild(avatarSpan);
+            flexDiv.appendChild(nameWrap);
+            productCell.appendChild(flexDiv);
+
+            // Quantity stepper column [-] [ input ] [+]
+            var quantityCell = document.createElement('td');
+            quantityCell.style.textAlign = 'center';
+
+            var stepper = document.createElement('div');
+            stepper.className = 'cart-stepper';
+
+            var minusBtn = document.createElement('button');
+            minusBtn.type = 'button';
+            minusBtn.className = 'stepper-btn';
+            minusBtn.textContent = '−';
+            minusBtn.setAttribute('aria-label', 'Decrease quantity for ' + item.name);
+
+            var qtyInput = document.createElement('input');
+            qtyInput.type = 'number';
+            qtyInput.step = '0.01';
+            qtyInput.min = '0.01';
+            qtyInput.className = 'stepper-input';
+            qtyInput.value = item.quantity;
+            qtyInput.setAttribute('aria-label', 'Quantity for ' + item.name);
+
+            var plusBtn = document.createElement('button');
+            plusBtn.type = 'button';
+            plusBtn.className = 'stepper-btn';
+            plusBtn.textContent = '+';
+            plusBtn.setAttribute('aria-label', 'Increase quantity for ' + item.name);
+
+            minusBtn.addEventListener('click', function () {
+                var current = parseFloat(qtyInput.value) || 0;
+                var updated = Math.max(0.01, Math.round((current - 1) * 100) / 100);
+                qtyInput.value = String(updated);
+                cart[id].quantity = String(updated);
+                syncInputFromCart(id, String(updated));
+                updateTotalsDisplay();
+                renderHiddenInputs();
+            });
+
+            plusBtn.addEventListener('click', function () {
+                var current = parseFloat(qtyInput.value) || 0;
+                var updated = Math.round((current + 1) * 100) / 100;
+                qtyInput.value = String(updated);
+                cart[id].quantity = String(updated);
+                syncInputFromCart(id, String(updated));
+                updateTotalsDisplay();
+                renderHiddenInputs();
+            });
+
+            qtyInput.addEventListener('input', function () {
+                var val = qtyInput.value;
+                if (quantityIsValid(val)) {
+                    cart[id].quantity = val;
+                    syncInputFromCart(id, val);
+                    updateTotalsDisplay();
+                    renderHiddenInputs();
+                    if (createPurchaseBtn) {
+                        createPurchaseBtn.disabled = false;
+                    }
                 } else {
-                    submitBtn.disabled = true;
+                    if (createPurchaseBtn) {
+                        createPurchaseBtn.disabled = true;
+                    }
                 }
-            };
-            tr.querySelector('.btn-remove').onclick = function () {
-                delete cart[id]; syncCardInput(id, ''); renderCart();
-            };
-            cartItems.appendChild(tr);
+            });
+
+            stepper.appendChild(minusBtn);
+            stepper.appendChild(qtyInput);
+            stepper.appendChild(plusBtn);
+            quantityCell.appendChild(stepper);
+
+            // Action column (Remove button)
+            var actionCell = document.createElement('td');
+            actionCell.style.textAlign = 'center';
+
+            var removeBtn = document.createElement('button');
+            removeBtn.type = 'button';
+            removeBtn.className = 'btn-remove';
+            removeBtn.innerHTML = '&times;';
+            removeBtn.setAttribute('aria-label', 'Remove ' + item.name);
+
+            removeBtn.addEventListener('click', function () {
+                delete cart[id];
+                syncInputFromCart(id, '');
+                renderCartTable();
+                updateTotalsDisplay();
+                renderHiddenInputs();
+            });
+
+            actionCell.appendChild(removeBtn);
+
+            row.appendChild(productCell);
+            row.appendChild(quantityCell);
+            row.appendChild(actionCell);
+
+            cartItemsBody.appendChild(row);
         });
-        updateTotals();
-        renderCartInputs();
+
+        updateTotalsDisplay();
+        renderHiddenInputs();
     }
 
-    function showStep(s) {
-        var isCart = s === 'cart';
-        if (detailsStep) detailsStep.classList.toggle('is-hidden', isCart);
-        if (productStep) productStep.classList.toggle('is-hidden', isCart);
-        if (cartStep) cartStep.classList.toggle('is-hidden', !isCart);
+    function showStep(step) {
+        var isCart = step === 'cart';
+        if (detailsStep) {
+            detailsStep.classList.toggle('is-hidden', isCart);
+        }
+        if (productStep) {
+            productStep.classList.toggle('is-hidden', isCart);
+        }
+        if (cartStep) {
+            cartStep.classList.toggle('is-hidden', !isCart);
+        }
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    function renderPage() {
-        var total = Math.max(1, Math.ceil(cards.length / perPage));
-        page = Math.max(1, Math.min(page, total));
-        var start = (page - 1) * perPage, end = start + perPage;
-        cards.forEach(function (c, i) { c.style.display = (i >= start && i < end) ? 'block' : 'none'; });
-        if (pageStatus) pageStatus.textContent = page;
-        if (prevBtn) prevBtn.disabled = page <= 1;
-        if (nextBtn) nextBtn.disabled = page >= total;
+    // Product pagination logic: < CurrentPage >
+    function totalPages() {
+        return Math.max(1, Math.ceil(productCards.length / productsPerPage));
     }
 
-    function validateHeader() {
-        var cust = document.getElementById('customer_id');
-        if (cust && (!cust.value || cust.value.trim() === '')) {
-            showStep('products');
-            cust.focus();
-            alert('Please select a customer.');
-            return false;
+    function renderProductPage() {
+        var total = totalPages();
+        if (currentPage > total) {
+            currentPage = total;
         }
-        if (!dateIn || !dateIn.value) {
-            showStep('products');
-            if (dateIn) dateIn.focus();
-            alert('Please enter a purchase date.');
-            return false;
+        if (currentPage < 1) {
+            currentPage = 1;
         }
-        if (!timeIn || !timeIn.value) {
-            showStep('products');
-            if (timeIn) timeIn.focus();
-            alert('Please enter a purchase time.');
-            return false;
+
+        var start = (currentPage - 1) * productsPerPage;
+        var end = start + productsPerPage;
+
+        productCards.forEach(function (card, index) {
+            card.style.display = (index >= start && index < end) ? 'block' : 'none';
+        });
+
+        if (statusText) {
+            statusText.textContent = String(currentPage);
         }
-        return true;
+        if (prevBtn) {
+            prevBtn.disabled = (currentPage <= 1);
+        }
+        if (nextBtn) {
+            nextBtn.disabled = (currentPage >= total);
+        }
+        if (paginationContainer) {
+            paginationContainer.style.display = (total > 1) ? 'flex' : 'none';
+        }
     }
 
-    if (prevBtn) prevBtn.onclick = function () { page--; renderPage(); };
-    if (nextBtn) nextBtn.onclick = function () { page++; renderPage(); };
-    if (cartPrevBtn) cartPrevBtn.onclick = function () { if (cartPage > 1) { cartPage--; renderCart(); } };
-    if (cartNextBtn) cartNextBtn.onclick = function () { cartPage++; renderCart(); };
-    if (goToCartBtn) goToCartBtn.onclick = function () {
-        if (!validateHeader()) return;
-        collectCart();
-        if (Object.keys(cart).length === 0) {
-            alert('Please enter a quantity for at least one product.');
-            return;
-        }
-        cartPage = 1;
-        renderCart();
-        showStep('cart');
-    };
-    if (backBtn) backBtn.onclick = function () { showStep('products'); };
+    // Pagination arrows
+    if (prevBtn) {
+        prevBtn.addEventListener('click', function () {
+            if (currentPage > 1) {
+                currentPage -= 1;
+                renderProductPage();
+            }
+        });
+    }
 
-    form.onsubmit = function (e) {
-        if (!validateHeader()) {
-            e.preventDefault();
-            return;
-        }
-        collectCart();
-        renderCartInputs();
-        if (Object.keys(cart).length === 0) {
-            e.preventDefault();
+    if (nextBtn) {
+        nextBtn.addEventListener('click', function () {
+            if (currentPage < totalPages()) {
+                currentPage += 1;
+                renderProductPage();
+            }
+        });
+    }
+
+    // Go to Cart navigation
+    if (goToCartBtn) {
+        goToCartBtn.addEventListener('click', function () {
+            collectCartFromInputs();
+            renderCartTable();
+            showStep('cart');
+        });
+    }
+
+    // Top-Right / Bottom Back button in Cart
+    if (backToProductsBtn) {
+        backToProductsBtn.addEventListener('click', function () {
             showStep('products');
-            alert('Please add at least one product quantity.');
-        }
-    };
+        });
+    }
 
-    renderPage();
+    // Prevent submitting empty form
+    form.addEventListener('submit', function (event) {
+        collectCartFromInputs();
+        renderHiddenInputs();
+        if (Object.keys(cart).length === 0) {
+            event.preventDefault();
+            alert('Please add at least one product quantity to the cart before purchasing.');
+        }
+    });
+
+    // Initial setup on page load
+    collectCartFromInputs();
+    renderProductPage();
 })();
-
-
-
-

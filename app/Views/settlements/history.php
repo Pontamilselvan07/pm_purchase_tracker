@@ -2,17 +2,19 @@
 <?php use App\Core\View; ?>
 
 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:10px;">
-    <h1 style="margin:0;"><?= $isStaff ? 'Settlement History' : 'My Settlements' ?></h1>
+    <h1 style="margin:0;"><?= $isStaff ? 'Settlements' : 'My Settlements' ?></h1>
     <?php if ($isStaff): ?>
-        <a href="<?= base_path('/settlements/create') ?>" class="btn btn-success">+ Create Settlement</a>
+        <a href="<?= base_path('/settlements/create') ?>" class="btn btn-success">+ New Settlement</a>
     <?php else: ?>
-        <a href="<?= base_path('/purchases/create') ?>" class="btn btn-success">+ Add Purchase</a>
+        <a href="<?= base_path('/settlements/estimate') ?>" class="btn btn-sm" style="background:#2563eb; color:#ffffff; font-weight:600;">
+            🧮 View Estimate
+        </a>
     <?php endif; ?>
 </div>
 
 <?php if ($isStaff): ?>
 <div class="card" style="margin-bottom:16px;">
-    <form method="get" action="<?= base_path('/settlements') ?>" style="display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap;">
+    <form method="get" action="<?= base_path('/settlements') ?>" class="filter-form" style="display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap;">
         <div class="form-group" style="margin-bottom:0; flex:1; min-width:200px; max-width:320px;">
             <label for="customer_id">Filter by customer</label>
             <select name="customer_id" id="customer_id">
@@ -24,7 +26,12 @@
                 <?php endforeach; ?>
             </select>
         </div>
-        <button type="submit" class="btn">Filter</button>
+        <div style="display:flex; gap:8px;">
+            <button type="submit" class="btn">Filter</button>
+            <?php if (!empty($selectedCustomerId)): ?>
+                <a href="<?= base_path('/settlements') ?>" class="btn btn-cancel">Reset</a>
+            <?php endif; ?>
+        </div>
     </form>
 </div>
 <?php endif; ?>
@@ -34,13 +41,25 @@
         <p class="text-muted">No settlements found.</p>
     </div>
 <?php else: ?>
+    <?php
+    $sortToggle = ($currentSort === 'asc') ? 'desc' : 'asc';
+    $sortParams = array_merge($_GET, ['sort' => $sortToggle, 'page' => 1]);
+    ?>
     <div class="table-wrapper">
     <table>
             <thead>
                 <tr>
-                    <th>Invoice #</th>
+                    <th>
+                        <a href="?<?= http_build_query($sortParams) ?>" style="color:inherit; text-decoration:none; display:inline-flex; align-items:center; gap:4px;" title="Sort (Currently <?= strtoupper($currentSort) ?>)">
+                            Invoice # <span style="font-size:11px; color:#2563eb;"><?= $currentSort === 'asc' ? '▲' : '▼' ?></span>
+                        </a>
+                    </th>
                     <?php if ($isStaff): ?><th>Customer</th><?php endif; ?>
-                    <th class="hide-mobile">Period</th>
+                    <th class="hide-mobile">
+                        <a href="?<?= http_build_query($sortParams) ?>" style="color:inherit; text-decoration:none; display:inline-flex; align-items:center; gap:4px;" title="Sort (Currently <?= strtoupper($currentSort) ?>)">
+                            Period <span style="font-size:11px; color:#2563eb;"><?= $currentSort === 'asc' ? '▲' : '▼' ?></span>
+                        </a>
+                    </th>
                     <th class="hide-mobile">Total Due</th>
                     <th class="hide-mobile">Paid</th>
                     <th>Balance Due</th>

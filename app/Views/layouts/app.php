@@ -51,6 +51,7 @@
             document.getElementById('navLinks').classList.toggle('active');
         });
     </script>
+    <script src="<?= \App\Core\View::e(base_path('/js/app.js')) ?>"></script>
     <?php foreach (($scripts ?? []) as $script): ?>
         <script src="<?= \App\Core\View::e(base_path($script)) ?>"></script>
     <?php endforeach; ?>

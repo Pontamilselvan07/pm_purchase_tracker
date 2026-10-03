@@ -12,7 +12,12 @@ foreach ($items as $it) {
 ?>
 
 <div class="purchase-container">
-    <h1 class="page-title">Edit Purchase #<?= (int) $purchase['id'] ?></h1>
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; flex-wrap:wrap; gap:10px;">
+        <h1 style="margin:0; font-size:1.4rem;">Edit Purchase</h1>
+        <a href="<?= base_path('/purchases') ?>" class="btn-action" data-back style="border:1px solid #cbd5e1; border-radius:6px; padding:6px 12px; display:inline-flex; align-items:center;">
+            &larr; Back
+        </a>
+    </div>
 
     <form method="post" action="<?= base_path('/purchases/' . (int) $purchase['id'] . '/update') ?>" id="purchase-cart-form">
         <?= \App\Core\CSRF::field() ?>
@@ -81,7 +86,7 @@ foreach ($items as $it) {
                                     ? rtrim(rtrim(number_format($existingQty[$pid], 2), '0'), '.')
                                     : '';
                             ?>
-                            <div class="product-card" data-id="<?= $pid ?>" data-name="<?= View::e($product['name']) ?>" data-unit="<?= View::e($unit) ?>" data-color="<?= ($i % 5) + 1 ?>">
+                            <div class="product-card" data-id="<?= $pid ?>" data-name="<?= View::e($product['name']) ?>" data-short-name="<?= View::e($shortName) ?>" data-unit="<?= View::e($unit) ?>" data-color="<?= ($i % 5) + 1 ?>">
                                 <div class="product-main">
                                     <div class="product-name-wrap">
                                         <span class="product-avatar c-<?= ($i % 5) + 1 ?>"><?= View::e($shortName) ?></span>
@@ -105,7 +110,7 @@ foreach ($items as $it) {
 
                     <!-- Side-by-side bottom buttons -->
                     <div class="bottom-btns">
-                        <a href="<?= base_path('/purchases') ?>" class="btn btn-cancel">Cancel</a>
+                        <a href="<?= base_path('/purchases') ?>" class="btn btn-cancel" data-back>Cancel</a>
                         <button type="button" class="btn btn-primary" id="go-to-cart">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <circle cx="9" cy="21" r="1"></circle>

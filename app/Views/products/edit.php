@@ -1,7 +1,7 @@
-<div class="card">
-    <div class="card-header">
-        <h2>Edit Product</h2>
-        <a href="<?= base_path('/products') ?>" class="btn">Back to Products</a>
+<div class="card" style="max-width:600px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; flex-wrap:wrap; gap:10px;">
+        <h2 style="margin:0;">Edit Product</h2>
+        <a href="<?= base_path('/products') ?>" class="btn-action" data-back style="border:1px solid #cbd5e1; border-radius:6px; padding:6px 12px; display:inline-flex; align-items:center;">&larr; Back</a>
     </div>
     <form method="POST" action="<?= base_path('/products/' . $product['id'] . '/update') ?>">
         <?= \App\Core\CSRF::field() ?>

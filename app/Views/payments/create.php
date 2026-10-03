@@ -1,7 +1,10 @@
 <?php /** @var array $invoices @var mixed $selectedInvoiceNo */ ?>
 <?php use App\Core\View; ?>
 
-<h1>Record Payment</h1>
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; flex-wrap:wrap; gap:10px;">
+    <h1 style="margin:0; font-size:1.4rem;">Record Payment</h1>
+    <a href="<?= base_path('/settlements') ?>" class="btn-action" data-back style="border:1px solid #cbd5e1; border-radius:6px; padding:6px 12px; display:inline-flex; align-items:center;">&larr; Back</a>
+</div>
 
 <div class="card" style="max-width:620px;">
     <?php if (count($invoices) === 0): ?>
@@ -58,7 +61,7 @@
         </div>
 
         <button type="submit" class="btn btn-success">Record Payment</button>
-        <a href="<?= base_path('/settlements') ?>" class="btn" style="background:#95a5a6;">Cancel</a>
+        <a href="<?= base_path('/settlements') ?>" class="btn" data-back style="background:#95a5a6;">Cancel</a>
     </form>
 
     <script>

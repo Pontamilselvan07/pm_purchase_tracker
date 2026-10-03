@@ -9,13 +9,11 @@ $shortName = !empty($product['short_name']) ? $product['short_name'] : mb_substr
 
 <div class="container" style="max-width:720px; padding:0;">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; flex-wrap:wrap; gap:10px;">
-        <div>
-            <a href="<?= base_path('/products') ?>" class="btn-action" style="border:1px solid #cbd5e1; border-radius:6px; margin-bottom:6px;">
-                &larr; Back to Products
+        <h1 style="margin:0; font-size:1.4rem;"><?= View::e($product['name']) ?></h1>
+        <div style="display:flex; gap:8px; align-items:center;">
+            <a href="<?= base_path('/products') ?>" class="btn-action" data-back style="border:1px solid #cbd5e1; border-radius:6px; padding:6px 12px; display:inline-flex; align-items:center;">
+                &larr; Back
             </a>
-            <h1 style="margin:0; font-size:1.4rem;"><?= View::e($product['name']) ?></h1>
-        </div>
-        <div style="display:flex; gap:8px;">
             <a href="<?= base_path('/products/' . (int) $product['id'] . '/edit') ?>" class="btn btn-sm">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
                 Edit

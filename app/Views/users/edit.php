@@ -1,5 +1,8 @@
 <div class="card" style="max-width:600px;">
-    <h2>Edit User</h2>
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; flex-wrap:wrap; gap:10px;">
+        <h2 style="margin:0;">Edit User</h2>
+        <a href="<?= base_path('/users') ?>" class="btn-action" data-back style="border:1px solid #cbd5e1; border-radius:6px; padding:6px 12px; display:inline-flex; align-items:center;">&larr; Back</a>
+    </div>
     <form method="POST" action="<?= base_path('/users/' . $user['id'] . '/update') ?>">
         <?= \App\Core\CSRF::field() ?>
         <div class="form-group">
@@ -38,6 +41,6 @@
             </select>
         </div>
         <button type="submit" class="btn btn-success">Update User</button>
-        <a href="<?= base_path('/users') ?>" class="btn">Cancel</a>
+        <a href="<?= base_path('/users') ?>" class="btn" data-back>Cancel</a>
     </form>
 </div>

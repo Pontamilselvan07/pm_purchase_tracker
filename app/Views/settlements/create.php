@@ -1,7 +1,10 @@
 <?php /** @var array $customers */ ?>
 <?php use App\Core\View; ?>
 
-<h1>Create Settlement</h1>
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; flex-wrap:wrap; gap:10px;">
+    <h1 style="margin:0; font-size:1.4rem;">New Settlement</h1>
+    <a href="<?= base_path('/settlements') ?>" class="btn-action" data-back style="border:1px solid #cbd5e1; border-radius:6px; padding:6px 12px; display:inline-flex; align-items:center;">&larr; Back</a>
+</div>
 
 <div class="card" style="max-width:560px;">
     <form method="post" action="<?= base_path('/settlements/preview') ?>">
@@ -34,5 +37,6 @@
         </p>
 
         <button type="submit" class="btn btn-success">Preview Settlement</button>
+        <a href="<?= base_path('/settlements') ?>" class="btn" data-back style="background:#95a5a6;">Cancel</a>
     </form>
 </div>
