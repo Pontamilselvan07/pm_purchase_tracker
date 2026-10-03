@@ -78,7 +78,7 @@ $endDate = !empty($orders) ? $orders[count($orders) - 1]['date'] : null;
         </div>
     </div>
 
-    <?php if (empty($purchases)): ?>
+    <?php if (empty($orders) && empty($purchases)): ?>
         <div class="card" style="text-align:center; padding:32px;">
             <p class="text-muted" style="font-size:15px;">✓ You currently have no unsettled purchases. Everything is settled!</p>
             <?php if ($previousBalance > 0): ?>
@@ -89,7 +89,7 @@ $endDate = !empty($orders) ? $orders[count($orders) - 1]['date'] : null;
         </div>
     <?php else: ?>
 
-        <!-- 1. Estimated Settlement Breakdown (Moved to First) -->
+        <!-- 1. Estimated Settlement Breakdown -->
         <h2 style="margin-top:24px; margin-bottom:8px;">Estimated Settlement Breakdown</h2>
         <div class="table-wrapper">
             <table>
@@ -114,7 +114,7 @@ $endDate = !empty($orders) ? $orders[count($orders) - 1]['date'] : null;
             </table>
         </div>
 
-        <!-- 2. Products Summary Section (Moved to Second) -->
+        <!-- 2. Products Summary Section -->
         <h2 style="margin-top:24px; margin-bottom:8px;">Products Summary (<?= count($products) ?> Items)</h2>
         <div class="table-wrapper">
             <table>

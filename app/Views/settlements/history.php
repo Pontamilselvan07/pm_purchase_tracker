@@ -74,8 +74,16 @@
                     <td class="hide-mobile"><?= View::date($i['from_date']) ?> &ndash; <?= View::date($i['to_date']) ?></td>
                     <td class="hide-mobile text-bold"><?= View::money($i['total_due']) ?></td>
                     <td class="hide-mobile text-success"><?= View::money($i['amount_paid']) ?></td>
-                    <td class="<?= (float) $i['balance_due'] > 0 ? 'text-danger text-bold' : 'text-muted' ?>">
-                        <?= View::money($i['balance_due']) ?>
+                    <td>
+                        <?php if (!empty($i['carried_forward_to'])): ?>
+                            <span class="badge" style="background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; font-size:11.5px; font-weight:600;" title="Unpaid balance was rolled over into Invoice #<?= (int) $i['carried_forward_to'] ?>">
+                                Carried to #<?= (int) $i['carried_forward_to'] ?>
+                            </span>
+                        <?php elseif ((float) $i['balance_due'] > 0): ?>
+                            <span class="text-danger text-bold"><?= View::money($i['balance_due']) ?></span>
+                        <?php else: ?>
+                            <span class="text-muted"><?= View::money($i['balance_due']) ?></span>
+                        <?php endif; ?>
                     </td>
                     <td style="text-align:right;">
                         <div class="action-btn-group">
@@ -87,7 +95,7 @@
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
                                 <span>PDF</span>
                             </a>
-                            <?php if ($isStaff && (float) $i['balance_due'] > 0): ?>
+                            <?php if ($isStaff && (float) $i['balance_due'] > 0 && empty($i['carried_forward_to'])): ?>
                                 <a href="<?= base_path('/payments/create?invoice_no=' . (int) $i['invoice_no']) ?>" class="btn-action" title="Record Payment" style="color:#16a34a;">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
                                     <span>Pay</span>

@@ -40,6 +40,11 @@ spl_autoload_register(function ($class) {
     }
 });
 
+// Register global class aliases for view templates and helpers
+class_alias(\App\Core\View::class, 'View');
+class_alias(\App\Core\Auth::class, 'Auth');
+class_alias(\App\Core\CSRF::class, 'CSRF');
+
 // Load config
 $config = require __DIR__ . '/../config/config.php';
 
