@@ -88,7 +88,7 @@ class DashboardController extends BaseController
             "SELECT i.*, u.name AS customer_name
              FROM invoices i
              JOIN users u ON u.id = i.customer_id
-             WHERE i.balance_due > 0
+             WHERE i.balance_due > 0 AND i.carried_forward_to IS NULL
              ORDER BY i.invoice_no DESC
              LIMIT 5"
         );

@@ -330,11 +330,13 @@ class SettlementController extends BaseController
 
         $db->beginTransaction();
         try {
+            $ratesJson = json_encode($rates);
+
             $invoiceNo = $db->insert(
                 'INSERT INTO invoices
                     (customer_id, from_date, to_date, previous_balance, current_amount, total_due,
-                     amount_paid, balance_due, payment_method, payment_date, notes, created_by)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                     amount_paid, balance_due, rate_snapshot, payment_method, payment_date, notes, created_by)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
                 [
                     $customerId,
                     $from,
@@ -344,12 +346,42 @@ class SettlementController extends BaseController
                     $totalDue,
                     $amountPaid,
                     $balanceDue,
+                    $ratesJson,
                     $paymentMethod !== '' ? $paymentMethod : null,
                     $paymentDate !== '' ? $paymentDate : null,
                     $notes !== '' ? $notes : null,
                     Auth::id(),
                 ]
             );
+
+            // Audit record in payments table for initial payment
+            if ($amountPaid > 0) {
+                $db->execute(
+                    'INSERT INTO payments (invoice_no, amount, payment_method, payment_date, notes, created_by)
+                     VALUES (?, ?, ?, ?, ?, ?)',
+                    [
+                        $invoiceNo,
+                        $amountPaid,
+                        $paymentMethod !== '' ? $paymentMethod : null,
+                        $paymentDate !== '' ? $paymentDate : date('Y-m-d'),
+                        $notes !== '' ? $notes : 'Initial settlement payment',
+                        Auth::id(),
+                    ]
+                );
+            }
+
+            // Mark previous open invoices for this customer as rolled over into this new invoice
+            if ($previousBalance > 0) {
+                $db->execute(
+                    'UPDATE invoices
+                     SET carried_forward_to = ?
+                     WHERE customer_id = ?
+                       AND invoice_no < ?
+                       AND carried_forward_to IS NULL
+                       AND balance_due > 0',
+                    [$invoiceNo, $customerId, $invoiceNo]
+                );
+            }
 
             // Generate PDF to the TEMP location (NOT final yet).
             $tmpPath = rtrim($tmpDir, '/') . '/invoice_' . $invoiceNo . '.pdf';

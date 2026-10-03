@@ -21,7 +21,7 @@ class PaymentController extends BaseController
                     i.from_date, i.to_date, u.name AS customer_name
              FROM invoices i
              JOIN users u ON u.id = i.customer_id
-             WHERE i.balance_due > 0
+             WHERE i.balance_due > 0 AND i.carried_forward_to IS NULL
              ORDER BY i.invoice_no DESC"
         );
 
@@ -62,6 +62,16 @@ class PaymentController extends BaseController
             return;
         }
 
+        if (!empty($invoice['carried_forward_to'])) {
+            View::flash(
+                'error',
+                'This invoice balance was carried forward into Invoice #' . (int) $invoice['carried_forward_to']
+                . '. Please record payment against Invoice #' . (int) $invoice['carried_forward_to'] . '.'
+            );
+            $this->redirect('/payments/create?invoice_no=' . (int) $invoice['carried_forward_to']);
+            return;
+        }
+
         if ($amountRaw === null || trim((string) $amountRaw) === '' || !is_numeric($amountRaw)) {
             View::flash('error', 'Payment amount must be a number.');
             $this->redirect('/payments/create?invoice_no=' . $invoiceNo);
@@ -77,20 +87,19 @@ class PaymentController extends BaseController
             return;
         }
 
-        // Cumulative payments can never exceed total_due.
-        $newAmountPaid = round((float) $invoice['amount_paid'] + $amount, 2);
-        $totalDue = round((float) $invoice['total_due'], 2);
-
-        if ($newAmountPaid > $totalDue) {
+        $balanceDueOnInvoice = round((float) $invoice['balance_due'], 2);
+        if ($amount > $balanceDueOnInvoice) {
             View::flash(
                 'error',
-                'Payment rejected: total paid would be ' . View::money($newAmountPaid)
-                . ' which exceeds the total due of ' . View::money($totalDue)
-                . '. Maximum allowed now: ' . View::money(round($totalDue - (float) $invoice['amount_paid'], 2)) . '.'
+                'Payment rejected: entered amount ' . View::money($amount)
+                . ' exceeds the invoice remaining balance due of ' . View::money($balanceDueOnInvoice) . '.'
             );
             $this->redirect('/payments/create?invoice_no=' . $invoiceNo);
             return;
         }
+
+        $newAmountPaid = round((float) $invoice['amount_paid'] + $amount, 2);
+        $totalDue = round((float) $invoice['total_due'], 2);
 
         $allowedMethods = ['cash', 'upi', 'bank_transfer', 'other'];
         if (!in_array($paymentMethod, $allowedMethods, true)) {

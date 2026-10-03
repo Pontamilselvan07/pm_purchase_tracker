@@ -105,8 +105,16 @@
                 <td class="hide-mobile"><?= View::date($i['from_date']) ?> &ndash; <?= View::date($i['to_date']) ?></td>
                 <td class="hide-mobile text-bold"><?= View::money($i['total_due']) ?></td>
                 <td class="hide-mobile text-success"><?= View::money($i['amount_paid']) ?></td>
-                <td class="<?= (float) $i['balance_due'] > 0 ? 'text-danger text-bold' : 'text-muted' ?>">
-                    <?= View::money($i['balance_due']) ?>
+                <td>
+                    <?php if (!empty($i['carried_forward_to'])): ?>
+                        <span class="badge" style="background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; font-size:11.5px; font-weight:600;" title="Unpaid balance was rolled over into Invoice #<?= (int) $i['carried_forward_to'] ?>">
+                            Carried to #<?= (int) $i['carried_forward_to'] ?>
+                        </span>
+                    <?php elseif ((float) $i['balance_due'] > 0): ?>
+                        <span class="text-danger text-bold"><?= View::money($i['balance_due']) ?></span>
+                    <?php else: ?>
+                        <span class="text-muted"><?= View::money($i['balance_due']) ?></span>
+                    <?php endif; ?>
                 </td>
                 <td style="text-align:right;">
                     <div class="action-btn-group">

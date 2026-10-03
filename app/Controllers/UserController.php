@@ -62,7 +62,7 @@ class UserController extends BaseController
 
         $invoiceStats = $db->fetchOne(
             "SELECT COUNT(i.invoice_no) AS total_invoices,
-                    COALESCE(SUM(i.balance_due), 0) AS total_balance_due
+                    COALESCE(SUM(CASE WHEN i.carried_forward_to IS NULL THEN i.balance_due ELSE 0 END), 0) AS total_balance_due
              FROM invoices i
              WHERE i.customer_id = ?",
             [$id]
